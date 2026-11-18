@@ -1,0 +1,30 @@
+# Build outputs
+build/
+build-*/
+out/
+*.obj
+*.o
+*.exe
+*.dll
+*.lib
+*.pdb
+*.ilk
+
+# IDE
+.vs/
+.vscode/
+*.user
+CMakeUserPresets.json
+
+# Course materials and fingerprint DBs: licensed/distributed by the instructor, not ours to redistribute.
+# Re-create data/ by extracting docs/프로젝트 관련 자료-*.zip (see README).
+docs/
+data/
+
+# Large regenerable experiment outputs (keep results.csv as the experiment log)
+experiments/*/
+!experiments/.gitkeep
+
+# Python
+__pycache__/
+*.pyc

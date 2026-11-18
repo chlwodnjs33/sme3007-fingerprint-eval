@@ -1,0 +1,231 @@
+// Minutia Cylinder-Code matcher (Cappelli, Ferrara, Maltoni, IEEE TPAMI 2010)
+// with Local Similarity Sort (LSS) and LSS with Relaxation (LSS-R).
+#include <algorithm>
+#include <cmath>
+#include <numeric>
+
+#include "fp/fpalgo.h"
+
+namespace fp {
+
+namespace {
+constexpr float kPi = 3.14159265358979f;
+
+float angDiff(float a, float b) {
+    float d = std::fmod(a - b, 2 * kPi);
+    if (d <= -kPi) d += 2 * kPi;
+    if (d > kPi) d -= 2 * kPi;
+    return d;
+}
+float sigmoidZ(float v, float mu, float tau) { return 1.f / (1.f + std::exp(-tau * (v - mu))); }
+
+struct P2 { float x, y; };
+
+std::vector<P2> convexHull(std::vector<P2> pts) {
+    std::sort(pts.begin(), pts.end(), [](P2 a, P2 b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+    if (pts.size() < 3) return pts;
+    auto cross = [](P2 o, P2 a, P2 b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); };
+    std::vector<P2> h(2 * pts.size());
+    size_t k = 0;
+    for (size_t i = 0; i < pts.size(); ++i) {
+        while (k >= 2 && cross(h[k - 2], h[k - 1], pts[i]) <= 0) --k;
+        h[k++] = pts[i];
+    }
+    for (size_t i = pts.size() - 1, t = k + 1; i-- > 0;) {
+        while (k >= t && cross(h[k - 2], h[k - 1], pts[i]) <= 0) --k;
+        h[k++] = pts[i];
+    }
+    h.resize(k - 1);
+    return h;  // counter-clockwise
+}
+
+// true if p lies inside the hull or within `tol` of it
+bool nearHull(const std::vector<P2>& h, P2 p, float tol) {
+    if (h.size() < 3) return false;
+    bool inside = true;
+    float best = 1e30f;
+    for (size_t i = 0; i < h.size(); ++i) {
+        P2 a = h[i], b = h[(i + 1) % h.size()];
+        float ex = b.x - a.x, ey = b.y - a.y;
+        if (ex * (p.y - a.y) - ey * (p.x - a.x) < 0) inside = false;
+        float len2 = ex * ex + ey * ey;
+        float t = len2 > 0 ? std::clamp(((p.x - a.x) * ex + (p.y - a.y) * ey) / len2, 0.f, 1.f) : 0.f;
+        float dx = a.x + t * ex - p.x, dy = a.y + t * ey - p.y;
+        best = std::min(best, dx * dx + dy * dy);
+    }
+    return inside || best <= tol * tol;
+}
+}  // namespace
+
+struct PreparedTemplate {
+    std::vector<Minutia> m;               // minutiae with a valid cylinder
+    std::vector<std::vector<float>> val;  // NS*NS*ND values per cylinder
+    std::vector<std::vector<uint8_t>> ok; // NS*NS spatial validity per cylinder
+    int cellsInCircle = 0;
+};
+
+void PreparedDeleter::operator()(PreparedTemplate* p) const { delete p; }
+
+PreparedPtr prepare(const Template& t, const Params& p) {
+    PreparedPtr out(new PreparedTemplate);
+    const int NS = p.mccNS, ND = p.mccND;
+    const float R = p.mccR, sS = p.mccSigmaS, sD = p.mccSigmaD;
+    const float dS = 2 * R / NS, dD = 2 * kPi / ND;
+    const float gsNorm = 1.f / (sS * std::sqrt(2 * kPi));
+    const float reach = 3 * sS;
+
+    std::vector<P2> pts;
+    for (const auto& m : t.minutiae) pts.push_back({m.x, m.y});
+    std::vector<P2> hull = convexHull(pts);
+
+    // cell offsets in the cylinder's local frame
+    std::vector<P2> off(NS * NS);
+    std::vector<uint8_t> inCircle(NS * NS);
+    for (int a = 0; a < NS; ++a)
+        for (int b = 0; b < NS; ++b) {
+            P2 o{dS * (a - (NS - 1) / 2.f), dS * (b - (NS - 1) / 2.f)};
+            off[b * NS + a] = o;
+            inCircle[b * NS + a] = std::hypot(o.x, o.y) <= R;
+            out->cellsInCircle += inCircle[b * NS + a];
+        }
+    auto GD = [&](float alpha) {
+        float s = sD * std::sqrt(2.f);
+        return 0.5f * (std::erf((alpha + dD / 2) / s) - std::erf((alpha - dD / 2) / s));
+    };
+
+    const auto& ms = t.minutiae;
+    std::vector<int> nb;
+    for (size_t i = 0; i < ms.size(); ++i) {
+        const Minutia& mi = ms[i];
+        nb.clear();
+        for (size_t j = 0; j < ms.size(); ++j)
+            if (j != i && std::hypot(ms[j].x - mi.x, ms[j].y - mi.y) <= R + reach) nb.push_back(static_cast<int>(j));
+        if (static_cast<int>(nb.size()) < p.mccMinM) continue;
+
+        std::vector<float> v(NS * NS * ND, 0.f);
+        std::vector<uint8_t> ok(NS * NS, 0);
+        int valid = 0;
+        float c = std::cos(mi.theta), s = std::sin(mi.theta);
+        std::vector<float> dth(nb.size());
+        for (size_t q = 0; q < nb.size(); ++q) dth[q] = angDiff(mi.theta, ms[nb[q]].theta);
+
+        for (int cell = 0; cell < NS * NS; ++cell) {
+            if (!inCircle[cell]) continue;
+            P2 pc{mi.x + c * off[cell].x - s * off[cell].y, mi.y + s * off[cell].x + c * off[cell].y};
+            if (!nearHull(hull, pc, p.mccOmega)) continue;
+            ok[cell] = 1;
+            ++valid;
+            float* vk = &v[cell * ND];
+            for (size_t q = 0; q < nb.size(); ++q) {
+                const Minutia& mt = ms[nb[q]];
+                float d = std::hypot(mt.x - pc.x, mt.y - pc.y);
+                if (d > reach) continue;
+                float gs = gsNorm * std::exp(-d * d / (2 * sS * sS));
+                for (int k = 0; k < ND; ++k) {
+                    float phik = -kPi + (k + 0.5f) * dD;
+                    vk[k] += gs * GD(angDiff(phik, dth[q]));
+                }
+            }
+            const float base = p.mccZeroBase ? sigmoidZ(0.f, p.mccMuPsi, p.mccTauPsi) : 0.f;
+            for (int k = 0; k < ND; ++k)
+                vk[k] = std::max(0.f, sigmoidZ(vk[k], p.mccMuPsi, p.mccTauPsi) - base);
+        }
+        if (valid < p.mccMinVC * out->cellsInCircle) continue;
+        out->m.push_back(mi);
+        out->val.push_back(std::move(v));
+        out->ok.push_back(std::move(ok));
+    }
+    return out;
+}
+
+double match(const PreparedTemplate& A, const PreparedTemplate& B, const Params& p) {
+    const int nA = static_cast<int>(A.m.size()), nB = static_cast<int>(B.m.size());
+    if (nA == 0 || nB == 0) return 0.0;
+    const int NS = p.mccNS, ND = p.mccND;
+    const int minCells = static_cast<int>(std::ceil(p.mccMinME * A.cellsInCircle));
+
+    std::vector<float> G(static_cast<size_t>(nA) * nB, 0.f);
+    for (int i = 0; i < nA; ++i)
+        for (int j = 0; j < nB; ++j) {
+            if (std::fabs(angDiff(A.m[i].theta, B.m[j].theta)) > p.mccDeltaTheta) continue;
+            const auto &va = A.val[i], &vb = B.val[j];
+            const auto &oa = A.ok[i], &ob = B.ok[j];
+            int cells = 0;
+            float na = 0, nb = 0, dd = 0;
+            for (int cell = 0; cell < NS * NS; ++cell) {
+                if (!(oa[cell] && ob[cell])) continue;
+                ++cells;
+                for (int k = 0; k < ND; ++k) {
+                    float x = va[cell * ND + k], y = vb[cell * ND + k];
+                    na += x * x, nb += y * y, dd += (x - y) * (x - y);
+                }
+            }
+            if (cells < minCells) continue;
+            float den = std::sqrt(na) + std::sqrt(nb);
+            if (den > 0) G[(size_t)i * nB + j] = 1.f - std::sqrt(dd) / den;
+        }
+
+    const int nmin = std::min(nA, nB);
+    const int nP = p.mccMinNP +
+                   static_cast<int>(std::lround(sigmoidZ(float(nmin), p.mccMuP, p.mccTauP) * (p.mccMaxNP - p.mccMinNP)));
+
+    if (p.mccRelax <= 0) {  // LSS
+        std::vector<float> s = G;
+        int take = std::min<int>(nP, static_cast<int>(s.size()));
+        std::partial_sort(s.begin(), s.begin() + take, s.end(), std::greater<float>());
+        double sum = std::accumulate(s.begin(), s.begin() + take, 0.0);
+        return std::clamp(sum / nP, 0.0, 1.0);
+    }
+
+    // LSS-R: greedy one-to-one top pairs, then relaxation on geometric compatibility
+    std::vector<int> order(G.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::sort(order.begin(), order.end(), [&](int a, int b) { return G[a] > G[b]; });
+    std::vector<char> usedA(nA, 0), usedB(nB, 0);
+    std::vector<std::pair<int, int>> pr;
+    std::vector<float> l0;
+    for (int idx : order) {
+        if (G[idx] <= 0 || static_cast<int>(pr.size()) >= nmin) break;
+        int i = idx / nB, j = idx % nB;
+        if (usedA[i] || usedB[j]) continue;
+        usedA[i] = usedB[j] = 1;
+        pr.push_back({i, j});
+        l0.push_back(G[idx]);
+    }
+    const int nR = static_cast<int>(pr.size());
+    if (nR == 0) return 0.0;
+
+    auto dR = [](const Minutia& m1, const Minutia& m2) {
+        return angDiff(m1.theta, std::atan2(m2.y - m1.y, m2.x - m1.x));
+    };
+    std::vector<float> rho(static_cast<size_t>(nR) * nR, 0.f);
+    for (int t = 0; t < nR; ++t)
+        for (int k = 0; k < nR; ++k) {
+            if (t == k) continue;
+            const Minutia &at = A.m[pr[t].first], &ak = A.m[pr[k].first];
+            const Minutia &bt = B.m[pr[t].second], &bk = B.m[pr[k].second];
+            float d1 = std::fabs(std::hypot(at.x - ak.x, at.y - ak.y) - std::hypot(bt.x - bk.x, bt.y - bk.y));
+            float d2 = std::fabs(angDiff(angDiff(at.theta, ak.theta), angDiff(bt.theta, bk.theta)));
+            float d3 = std::fabs(angDiff(dR(at, ak), dR(bt, bk)));
+            rho[(size_t)t * nR + k] = sigmoidZ(d1, p.mccRho1Mu, p.mccRho1Tau) *
+                                      sigmoidZ(d2, p.mccRho2Mu, p.mccRhoTau) * sigmoidZ(d3, p.mccRho2Mu, p.mccRhoTau);
+        }
+    std::vector<float> lam = l0, nxt(nR);
+    for (int it = 0; it < p.mccRelax; ++it) {
+        for (int t = 0; t < nR; ++t) {
+            float s = 0;
+            for (int k = 0; k < nR; ++k) s += rho[(size_t)t * nR + k] * lam[k];
+            nxt[t] = p.mccWR * lam[t] + (1 - p.mccWR) * (nR > 1 ? s / (nR - 1) : 0.f);
+        }
+        lam.swap(nxt);
+    }
+    std::vector<int> idx(nR);
+    std::iota(idx.begin(), idx.end(), 0);
+    std::sort(idx.begin(), idx.end(), [&](int a, int b) { return lam[a] / l0[a] > lam[b] / l0[b]; });
+    int take = std::min(nP, nR);
+    double sum = 0;
+    for (int q = 0; q < take; ++q) sum += lam[idx[q]];
+    return std::clamp(sum / nP, 0.0, 1.0);
+}
+
+}  // namespace fp

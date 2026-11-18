@@ -1,0 +1,42 @@
+cmake_minimum_required(VERSION 3.20)
+project(FingerprintProject CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+if(MSVC)
+  add_compile_options(/W4 /utf-8)
+else()
+  add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+  # Static runtime so the DLL/EXE have no MinGW runtime dependencies.
+  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static -static-libgcc -static-libstdc++")
+  set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -static -static-libgcc -static-libstdc++")
+endif()
+
+# ---- Fingerprint algorithm (core library) ----
+add_library(fpalgo STATIC
+  algo/src/image_ops.cpp
+  algo/src/extract.cpp
+  algo/src/mcc.cpp
+  algo/src/template_io.cpp
+  algo/src/params.cpp
+)
+target_include_directories(fpalgo PUBLIC algo/include)
+
+# ---- KISA-compatible DLL ----
+add_library(FpAlgo SHARED algo/src/kisa_api.cpp)
+target_link_libraries(FpAlgo PRIVATE fpalgo)
+set_target_properties(FpAlgo PROPERTIES PREFIX "")
+
+# ---- Experiment bench ----
+add_executable(fpbench bench/fpbench.cpp bench/metrics.cpp bench/tiff.cpp)
+target_link_libraries(fpbench PRIVATE fpalgo)
+
+add_executable(fpviz bench/fpviz.cpp bench/tiff.cpp)
+target_link_libraries(fpviz PRIVATE fpalgo)
+
+add_executable(fpcheck bench/fpcheck.cpp bench/tiff.cpp)
+target_link_libraries(fpcheck PRIVATE fpalgo)

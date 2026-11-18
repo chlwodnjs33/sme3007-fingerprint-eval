@@ -1,0 +1,102 @@
+// Fingerprint recognition core API (used by the KISA DLL wrapper and the bench).
+#pragma once
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace fp {
+
+enum MinutiaType : uint8_t { kEnding = 1, kBifurcation = 2 };
+
+struct Minutia {
+    float x = 0, y = 0;
+    float theta = 0;      // radians, [0, 2pi)
+    uint8_t type = 0;     // MinutiaType
+    uint8_t quality = 0;  // 0..100
+};
+
+struct Template {
+    int width = 0, height = 0;
+    std::vector<Minutia> minutiae;
+};
+
+// Image geometry for each iType (the KISA API passes no width/height).
+struct Profile { int iType; int width; int height; const char* name; };
+const Profile* findProfile(int iType);
+
+// Tunable parameters. Defaults are the "production" values compiled into the DLL.
+struct Params {
+    // segmentation
+    int   segBlock      = 16;
+    float segStdRatio   = 0.30f;   // block std threshold relative to 90th percentile
+    float segCohMin     = 0.2f;    // block mean orientation coherence threshold
+    // normalization / orientation
+    int   normRadius    = 12;
+    float oriSigma      = 13.0f;
+    // gabor
+    float gaborSigmaU   = 0.50f;   // x wavelength, across ridges
+    float gaborSigmaV   = 0.50f;   // x wavelength, along ridges
+    int   gaborBins     = 16;
+    // minutiae
+    float borderMargin  = 1.3f;    // x wavelength, distance from mask border
+    float traceLen      = 1.0f;    // x wavelength
+    float filterDist    = 1.0f;    // x wavelength
+    int   maxMinutiae   = 120;
+    float minCoherence  = 0.0f;    // drop minutiae whose local orientation coherence is lower
+    // MCC matcher
+    float mccR          = 70.0f;
+    int   mccNS         = 16;
+    int   mccND         = 6;
+    float mccSigmaS     = 28.0f / 3.0f;
+    float mccSigmaD     = 2.0f * 3.14159265f / 9.0f;
+    float mccMuPsi      = 0.01f;
+    float mccTauPsi     = 400.0f;
+    float mccOmega      = 50.0f;
+    float mccMinVC      = 0.75f;
+    int   mccMinM       = 2;
+    float mccMinME      = 0.60f;
+    float mccDeltaTheta = 3.14159265f / 2.0f;
+    int   mccMinNP      = 4;
+    int   mccMaxNP      = 12;
+    float mccMuP        = 20.0f;
+    float mccTauP       = 0.4f;
+    int   mccRelax      = 5;       // 0 = plain LSS, >0 = LSS-R iterations
+    float mccWR         = 0.5f;
+    float mccRho1Mu     = 5.0f;    // relaxation: distance consistency (px)
+    float mccRho1Tau    = -1.6f;
+    float mccRho2Mu     = 3.14159265f / 12.0f;  // relaxation: angle consistency (rad)
+    float mccRhoTau     = -30.0f;
+    int   mccZeroBase   = 1;       // 1 = subtract Psi(0) so empty cells contribute nothing
+    // minutia direction: 0 = ridge trace only, 1 = orientation field + trace for the pi ambiguity
+    int   dirFromField  = 1;
+};
+
+const Params& defaultParams();
+bool setParam(Params& p, const std::string& name, double value);   // for experiments
+std::string paramsToString(const Params& p, const Params& base);   // only changed values
+
+struct ExtractStats { float wavelength = 0; int foregroundPct = 0; int rawMinutiae = 0; };
+
+// Intermediate images for visual debugging (8-bit, width*height each).
+struct ExtractDebug {
+    std::vector<uint8_t> mask, enhanced, binary, skeleton, orientation, coherence;
+    std::vector<Minutia> rawMinutiae;
+};
+
+// Feature extraction. Never throws; returns false on unusable input.
+bool extract(const uint8_t* pixels, int width, int height, const Params& prm,
+             Template& out, ExtractStats* stats = nullptr, ExtractDebug* debug = nullptr);
+
+// Matching: precompute per-template data once, then compare.
+struct PreparedTemplate;  // opaque
+struct PreparedDeleter { void operator()(PreparedTemplate*) const; };
+using PreparedPtr = std::unique_ptr<PreparedTemplate, PreparedDeleter>;
+PreparedPtr prepare(const Template& t, const Params& prm);
+double match(const PreparedTemplate& a, const PreparedTemplate& b, const Params& prm); // [0,1]
+
+// Serialization (template bytes handed to the evaluator).
+std::vector<uint8_t> serialize(const Template& t);
+bool deserialize(const uint8_t* data, size_t maxLen, Template& out);
+
+}  // namespace fp
