@@ -4,6 +4,8 @@
 //   Rec = u16 x | u16 y | u16 theta(0..65535 = 0..2pi) | u8 type | u8 quality
 // Version 2 appends the block orientation field:
 //   u8 block | u16 bw | u16 bh | bw*bh x (u8 dir 0..179 deg, 255 = background | u8 quality 0..255)
+// Version 3 appends the downsampled enhanced ridge image:
+//   u8 scale | u16 rw | u16 rh | rw*rh x u8 (0 = background, else 128 + response)
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -12,7 +14,7 @@
 
 namespace fp {
 namespace {
-constexpr uint16_t kVersion = 2;
+constexpr uint16_t kVersion = 3;
 constexpr size_t kHeader = 12, kRec = 8;
 constexpr float kTwoPi = 6.28318530718f;
 
@@ -43,6 +45,10 @@ std::vector<uint8_t> serialize(const Template& t) {
         b.push_back(t.ofDir[i]);
         b.push_back(t.ofQual[i]);
     }
+    b.push_back(static_cast<uint8_t>(t.rdScale));
+    put16(b, static_cast<uint16_t>(t.rdW));
+    put16(b, static_cast<uint16_t>(t.rdH));
+    b.insert(b.end(), t.ridge.begin(), t.ridge.end());
     return b;
 }
 
@@ -78,6 +84,17 @@ bool deserialize(const uint8_t* d, size_t maxLen, Template& out) {
         out.ofDir.resize(cells);
         out.ofQual.resize(cells);
         for (size_t i = 0; i < cells; ++i) out.ofDir[i] = d[off + 2 * i], out.ofQual[i] = d[off + 2 * i + 1];
+        off += 2 * cells;
+        if (ver >= 3) {
+            if (off + 5 > maxLen) return false;
+            out.rdScale = d[off];
+            out.rdW = get16(d + off + 1);
+            out.rdH = get16(d + off + 3);
+            off += 5;
+            size_t px = static_cast<size_t>(out.rdW) * out.rdH;
+            if (off + px > maxLen) return false;
+            out.ridge.assign(d + off, d + off + px);
+        }
     }
     return true;
 }

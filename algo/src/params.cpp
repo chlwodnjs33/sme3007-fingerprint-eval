@@ -52,6 +52,10 @@ std::map<std::string, Field> fields(Params& p) {
         {"ofW", {&p.ofW}},                           {"ofBlock", {nullptr, &p.ofBlock}},
         {"ofMinOverlap", {&p.ofMinOverlap}},         {"scoreMode", {nullptr, &p.scoreMode}},
         {"alignJoint", {nullptr, &p.alignJoint}},
+        {"symmetric", {nullptr, &p.symmetric}},
+        {"ofSource", {nullptr, &p.ofSource}},
+        {"rdW", {&p.rdW}},                           {"rdScale", {nullptr, &p.rdScale}},
+        {"rdBlock", {nullptr, &p.rdBlock}},         {"rdShift", {nullptr, &p.rdShift}},
     };
 }
 }  // namespace

@@ -67,6 +67,9 @@ struct PreparedTemplate {
     int ofBlock = 0, ofW = 0, ofH = 0;    // orientation field (see Template)
     std::vector<uint8_t> ofDir, ofQual;
     int ofValid = 0;
+    int rdScale = 0, rdW = 0, rdH = 0;    // downsampled enhanced ridge image (see Template)
+    std::vector<uint8_t> ridge;
+    int rdValid = 0;
 };
 
 namespace {
@@ -205,6 +208,80 @@ double orientationScore(const PreparedTemplate& A, const PreparedTemplate& B, co
     return agree * std::min(1.0, frac / std::max(1e-3f, p.ofMinOverlap));
 }
 
+// Ridge-pattern correlation: warp B's enhanced ridge image into A's frame, then per block take the best
+// normalized cross-correlation over small shifts (tolerates distortion). Returns [0,1].
+double ridgeScore(const PreparedTemplate& A, const PreparedTemplate& B, const Rigid& T, const Params& p) {
+    if (A.rdValid == 0 || B.rdValid == 0 || A.rdScale <= 0 || B.rdScale <= 0) return 0;
+    const int W = A.rdW, H = A.rdH;
+    const float sa = static_cast<float>(A.rdScale), sb = static_cast<float>(B.rdScale);
+    // inverse transform: A frame -> B frame
+    const float c = T.c, s = -T.s;
+    const float tx = -(T.c * T.tx + T.s * T.ty), ty = -(-T.s * T.tx + T.c * T.ty);
+    std::vector<float> wb(static_cast<size_t>(W) * H, 0.f);
+    std::vector<uint8_t> vb(wb.size(), 0);
+    for (int v = 0; v < H; ++v)
+        for (int u = 0; u < W; ++u) {
+            const size_t k = static_cast<size_t>(v) * W + u;
+            float x = (u + 0.5f) * sa, y = (v + 0.5f) * sa;
+            float xb = (c * x - s * y + tx) / sb - 0.5f, yb = (s * x + c * y + ty) / sb - 0.5f;
+            int x0 = static_cast<int>(std::floor(xb)), y0 = static_cast<int>(std::floor(yb));
+            if (x0 < 0 || y0 < 0 || x0 + 1 >= B.rdW || y0 + 1 >= B.rdH) continue;
+            const uint8_t* r0 = &B.ridge[static_cast<size_t>(y0) * B.rdW + x0];
+            const uint8_t* r1 = r0 + B.rdW;
+            if (!r0[0] || !r0[1] || !r1[0] || !r1[1]) continue;
+            float fx = xb - x0, fy = yb - y0;
+            float val = (1 - fy) * ((1 - fx) * r0[0] + fx * r0[1]) + fy * ((1 - fx) * r1[0] + fx * r1[1]);
+            wb[k] = val - 128.f;
+            vb[k] = 1;
+        }
+    const int Bk = std::max(4, p.rdBlock), S = std::max(0, p.rdShift);
+    double sumW = 0, sumC = 0;
+    int overlap = 0, blocksA = 0;
+    for (int by = 0; by + Bk <= H; by += Bk)
+        for (int bx = 0; bx + Bk <= W; bx += Bk) {
+            int nA = 0;
+            for (int v = by; v < by + Bk; ++v)
+                for (int u = bx; u < bx + Bk; ++u) nA += A.ridge[static_cast<size_t>(v) * W + u] != 0;
+            if (nA * 4 < Bk * Bk * 3) continue;
+            ++blocksA;
+            double best = -2;
+            int bestN = 0;
+            for (int dy = -S; dy <= S; ++dy)
+                for (int dx = -S; dx <= S; ++dx) {
+                    double sa1 = 0, sb1 = 0, saa = 0, sbb = 0, sab = 0;
+                    int n = 0;
+                    for (int v = by; v < by + Bk; ++v) {
+                        int vv = v + dy;
+                        if (vv < 0 || vv >= H) continue;
+                        for (int u = bx; u < bx + Bk; ++u) {
+                            int uu = u + dx;
+                            if (uu < 0 || uu >= W) continue;
+                            const size_t ka = static_cast<size_t>(v) * W + u, kb = static_cast<size_t>(vv) * W + uu;
+                            if (!A.ridge[ka] || !vb[kb]) continue;
+                            float a = A.ridge[ka] - 128.f, b = wb[kb];
+                            sa1 += a, sb1 += b, saa += a * a, sbb += b * b, sab += a * b;
+                            ++n;
+                        }
+                    }
+                    if (n * 2 < Bk * Bk) continue;
+                    double cov = sab - sa1 * sb1 / n;
+                    double va = saa - sa1 * sa1 / n, vbv = sbb - sb1 * sb1 / n;
+                    if (va <= 1e-6 || vbv <= 1e-6) continue;
+                    double r = cov / std::sqrt(va * vbv);
+                    if (r > best) best = r, bestN = n;
+                }
+            if (best < -1) continue;
+            ++overlap;
+            sumW += bestN;
+            sumC += bestN * best;
+        }
+    if (overlap == 0 || sumW <= 0) return 0;
+    double corr = std::max(0.0, sumC / sumW);
+    const double blocksB = double(B.rdValid) * (sb * sb) / (sa * sa) / (Bk * Bk);
+    double frac = overlap / std::max(1.0, std::min<double>(blocksA, blocksB));
+    return corr * std::min(1.0, frac / std::max(1e-3f, p.ofMinOverlap));
+}
+
 double relaxScore(const PreparedTemplate& A, const PreparedTemplate& B, const std::vector<std::pair<int, int>>& pr,
                   const std::vector<float>& l0, int nP, const Params& p);
 }  // namespace
@@ -227,6 +304,9 @@ PreparedPtr prepare(const Template& t, const Params& p) {
     out->ofBlock = t.ofBlock, out->ofW = t.ofW, out->ofH = t.ofH;
     out->ofDir = t.ofDir, out->ofQual = t.ofQual;
     for (uint8_t d : t.ofDir) out->ofValid += d != 255;
+    out->rdScale = t.rdScale, out->rdW = t.rdW, out->rdH = t.rdH;
+    out->ridge = t.ridge;
+    for (uint8_t v : t.ridge) out->rdValid += v != 0;
 
     // cell offsets in the cylinder's local frame
     std::vector<P2> off(NS * NS);
@@ -288,7 +368,18 @@ PreparedPtr prepare(const Template& t, const Params& p) {
     return out;
 }
 
+namespace {
+double matchOneWay(const PreparedTemplate& A, const PreparedTemplate& B, const Params& p);
+}
+
 double match(const PreparedTemplate& A, const PreparedTemplate& B, const Params& p) {
+    double ab = matchOneWay(A, B, p);
+    if (!p.symmetric) return ab;
+    return 0.5 * (ab + matchOneWay(B, A, p));
+}
+
+namespace {
+double matchOneWay(const PreparedTemplate& A, const PreparedTemplate& B, const Params& p) {
     const int nA = static_cast<int>(A.m.size()), nB = static_cast<int>(B.m.size());
     if (nA == 0 || nB == 0) return 0.0;
     const int NS = p.mccNS, ND = p.mccND;
@@ -347,32 +438,36 @@ double match(const PreparedTemplate& A, const PreparedTemplate& B, const Params&
         local = relaxScore(A, B, pr, l0, nP, p);
     }
     if (p.scoreMode == 1) return local;
-    double pair = 0, of = 0;
-    const bool needPair = p.mccPairW > 0 || p.ofW > 0 || p.scoreMode >= 2;
+    double pair = 0, of = 0, rd = 0;
+    const bool needPair = p.mccPairW > 0 || p.ofW > 0 || p.rdW > 0 || p.scoreMode >= 2;
     if (needPair) {
         std::vector<std::pair<int, int>> seeds(pr.begin(), pr.begin() + std::min(nR, p.mccPairSeeds));
         Rigid T;
         std::vector<std::pair<Rigid, double>> cands;
         pair = pairingScore(A, B, seeds, p, &T, p.alignJoint ? &cands : nullptr);
         if (p.scoreMode == 2) return pair;
-        if (p.alignJoint && p.ofW > 0 && p.scoreMode == 0) {
+        if (p.alignJoint && p.ofW > 0) {
             // choose the alignment maximizing the combined pairing + orientation evidence
             double best = -1;
             for (const auto& c : cands) {
                 double o = orientationScore(A, B, c.first, p);
                 double v = p.mccPairW * c.second + p.ofW * o;
-                if (v > best) best = v, pair = c.second, of = o;
+                if (v > best) best = v, pair = c.second, of = o, T = c.first;
             }
         } else if (p.ofW > 0 || p.scoreMode == 3) {
             of = orientationScore(A, B, T, p);
         }
         if (p.scoreMode == 3) return of;
+        if (p.rdW > 0 || p.scoreMode == 4) rd = ridgeScore(A, B, T, p);
+        if (p.scoreMode == 4) return rd;
     }
-    double s = (1 - p.mccPairW - p.ofW) * p.mccLocalScale * local + p.mccPairW * pair + p.ofW * of;
+    double s = (1 - p.mccPairW - p.ofW - p.rdW) * p.mccLocalScale * local + p.mccPairW * pair + p.ofW * of +
+               p.rdW * rd;
     // Monotonic rescale: spreads the decision region over [0,1] so 3-decimal rounding keeps resolution.
     if (p.scoreTau > 0) s = 1.0 - std::exp(-std::max(0.0, s) / p.scoreTau);
     return std::clamp(s, 0.0, 1.0);
 }
+}  // namespace
 
 namespace {
 // LSS-R relaxation on geometric compatibility of the candidate pairs.

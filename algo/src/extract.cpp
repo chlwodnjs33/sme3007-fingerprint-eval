@@ -424,6 +424,7 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
     orientation(n, p.oriSigma, theta, coh);
     ImgU8 mask = segment(img, coh, p);
     if (p.oriSigma2 > 0) smoothOrientation(theta, coh, p.oriSigma2);
+    const ImgF theta0 = theta;  // smooth first-pass field (orientation-field template)
     ImgF blockLam;
     float lam = estimateWavelength(n, mask, theta, coh, p.segBlock, &blockLam);
     ImgF lamMap;
@@ -457,6 +458,7 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
     // Block orientation field (doubled-angle mean weighted by clarity) for orientation-field matching.
     {
         const int B = std::clamp(p.ofBlock, 4, 64);
+        const ImgF& of = p.ofSource == 1 ? theta0 : theta;
         out.ofBlock = B;
         out.ofW = (width + B - 1) / B;
         out.ofH = (height + B - 1) / B;
@@ -472,7 +474,7 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
                         if (!mask.at(x, y)) continue;
                         ++inMask;
                         float w = qual.at(x, y) + 0.05f;
-                        sx += w * std::cos(2 * theta.at(x, y)), sy += w * std::sin(2 * theta.at(x, y));
+                        sx += w * std::cos(2 * of.at(x, y)), sy += w * std::sin(2 * of.at(x, y));
                         q += qual.at(x, y);
                     }
                 if (inMask * 2 < cnt) continue;
@@ -481,6 +483,30 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
                 const size_t k = static_cast<size_t>(by) * out.ofW + bx;
                 out.ofDir[k] = static_cast<uint8_t>(std::lround(t / kPi * 180.f) % 180);
                 out.ofQual[k] = static_cast<uint8_t>(std::clamp(q / inMask, 0.0, 1.0) * 255);
+            }
+    }
+
+    // Downsampled enhanced ridge image for ridge-pattern correlation matching.
+    if (p.rdScale > 0) {
+        const int S = std::clamp(p.rdScale, 1, 8);
+        out.rdScale = S;
+        out.rdW = width / S;
+        out.rdH = height / S;
+        double ss = 0;
+        long cnt = 0;
+        for (size_t i = 0; i < e.d.size(); ++i)
+            if (mask.d[i]) ss += double(e.d[i]) * e.d[i], ++cnt;
+        const float rms = static_cast<float>(std::sqrt(ss / std::max(1L, cnt))) + 1e-6f;
+        out.ridge.assign(static_cast<size_t>(out.rdW) * out.rdH, 0);
+        for (int v = 0; v < out.rdH; ++v)
+            for (int u = 0; u < out.rdW; ++u) {
+                float acc = 0;
+                int inMask = 0;
+                for (int y = v * S; y < (v + 1) * S; ++y)
+                    for (int x = u * S; x < (u + 1) * S; ++x) inMask += mask.at(x, y), acc += e.at(x, y);
+                if (inMask * 2 < S * S) continue;
+                float val = std::clamp(acc / (S * S) / rms / 2.5f, -1.f, 1.f);
+                out.ridge[static_cast<size_t>(v) * out.rdW + u] = static_cast<uint8_t>(std::lround(128 + 126 * val));
             }
     }
 

@@ -22,6 +22,9 @@ struct Template {
     // block orientation field: ofDir in degrees [0,180), 255 = background; ofQual = ridge clarity 0..255
     int ofBlock = 0, ofW = 0, ofH = 0;
     std::vector<uint8_t> ofDir, ofQual;
+    // downsampled enhanced ridge image: 0 = background, otherwise 128 + response (2..254)
+    int rdScale = 0, rdW = 0, rdH = 0;
+    std::vector<uint8_t> ridge;
 };
 
 // Image geometry for each iType (the KISA API passes no width/height).
@@ -87,11 +90,18 @@ struct Params {
     float mccLocalScale = 4.0f;    // scale of the MCC local score before fusion
     float scoreTau      = 0.3f;    // >0: final score = 1 - exp(-s / tau)
     // orientation-field similarity after alignment (fused)
-    float ofW           = 0.2f;    // fusion weight, 0 = off
+    float ofW           = 0.15f;    // fusion weight, 0 = off
     int   ofBlock       = 12;      // px per orientation block stored in the template
+    int   ofSource      = 0;       // 0: final (second-pass) orientation, 1: first-pass smoothed orientation
     float ofMinOverlap  = 0.25f;   // overlap blocks / smaller foreground below this are penalized
-    int   alignJoint    = 1;       // 1: pick the alignment by pairing + orientation score jointly
-    int   scoreMode     = 0;       // 0 fused, 1 MCC local only, 2 pairing only, 3 orientation field only
+    int   alignJoint    = 1;
+    int   symmetric     = 1;       // 1: average of A->B and B->A matching       // 1: pick the alignment by pairing + orientation score jointly
+    // ridge-pattern correlation (enhanced image stored downsampled in the template)
+    float rdW           = 0.15f;    // fusion weight, 0 = off
+    int   rdScale       = 2;       // downsampling factor of the stored ridge image (0 = not stored)
+    int   rdBlock       = 8;       // correlation block (stored-image px)
+    int   rdShift       = 2;       // per-block shift search radius (stored-image px)
+    int   scoreMode     = 0;       // 0 fused, 1 MCC local, 2 pairing, 3 orientation field, 4 ridge correlation
     // minutia direction: 0 = ridge trace only, 1 = orientation field + trace for the pi ambiguity
     int   dirFromField  = 1;
 };
