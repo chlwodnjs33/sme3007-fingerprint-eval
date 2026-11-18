@@ -14,6 +14,16 @@ Windows용 지문 인식 성능 평가 프로그램.
 
 ## 빌드
 
+제출용 32-bit DLL (Visual Studio 2022, 정적 CRT라 VC++ 재배포 패키지 불필요):
+
+```sh
+cmake -S . -B build-win32 -G "Visual Studio 17 2022" -A Win32
+cmake --build build-win32 --config Release
+build-win32/Release/dllcheck.exe build-win32/Release/FpAlgo.dll   # KISA 인터페이스 호출 테스트
+```
+
+빠른 실험용 64-bit (MinGW + Ninja):
+
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
