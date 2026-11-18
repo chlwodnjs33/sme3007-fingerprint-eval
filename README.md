@@ -52,3 +52,29 @@ build/fpbench --no-round --dump-scores experiments/cmp/base
 build/fpbench --no-round --dump-scores experiments/cmp/var --set gaborSigmaU=0.45
 python tools/compare.py experiments/cmp/base experiments/cmp/var
 ```
+
+## 평가 프로그램 (FpEval)
+
+K-NBTC 규격 지문 DLL을 테스트 DB로 평가하고 리포트(HTML / Word)를 만드는 Windows 프로그램.
+
+| 경로 | 내용 |
+|---|---|
+| `eval/core/` | 평가 엔진 `evalcore`: DB 스캔, 시험 계획(규칙·seed·저장/불러오기), 워커 풀, 지표, 차트(SVG/PDF/EMF), 리포트(HTML/DOCX) |
+| `eval/host/` | `AlgoHost32.exe` / `AlgoHost64.exe`: DLL을 별도 프로세스에서 실행 (충돌·시간초과 격리, 가드 페이지로 버퍼 초과 탐지) |
+| `eval/gui/` | Qt 6 GUI `FpEval.exe` |
+| `eval/cli/` | 명령줄 실행기 `fpeval.exe` |
+| `eval/tests/` | 지표 단위 테스트 `evaltests.exe`, 일부러 오작동하는 시험용 DLL (`dummy_*.dll`) |
+
+### 빌드 (Visual Studio 2022 + Qt 6.8)
+
+```sh
+cmake -S . -B build-win32 -G "Visual Studio 17 2022" -A Win32      # AlgoHost32.exe, 32-bit DLL
+cmake --build build-win32 --config Release
+cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
+cmake --build build-x64 --config Release                           # FpEval.exe (+ Qt 런타임, AlgoHost32/64 자동 복사)
+build-x64/eval/Release/evaltests.exe                               # 지표 단위 테스트
+```
+
+실행: `build-x64/eval/gui/Release/FpEval.exe`
+
+명령줄: `fpeval --dll FpAlgo.dll --db data/FVC2002_DB3_B --itype 2 --out results --preset fvc --workers 8`

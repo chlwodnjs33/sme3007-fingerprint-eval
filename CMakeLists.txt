@@ -55,3 +55,8 @@ target_link_libraries(fpcheck PRIVATE fpcore)
 if(WIN32)
   add_executable(dllcheck bench/dllcheck.cpp bench/tiff.cpp)
 endif()
+
+# ---- Evaluation program (Windows / MSVC only)
+if(MSVC)
+  add_subdirectory(eval)
+endif()
