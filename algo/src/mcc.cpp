@@ -62,7 +62,113 @@ struct PreparedTemplate {
     std::vector<std::vector<float>> val;  // NS*NS*ND values per cylinder
     std::vector<std::vector<uint8_t>> ok; // NS*NS spatial validity per cylinder
     int cellsInCircle = 0;
+    std::vector<Minutia> all;             // every minutia (for global pairing)
+    std::vector<P2> hull;                 // convex hull of all minutiae
 };
+
+namespace {
+// Rigid transform mapping B coordinates into A's frame.
+struct Rigid {
+    float c = 1, s = 0, tx = 0, ty = 0, rot = 0;
+    P2 apply(float x, float y) const { return {c * x - s * y + tx, s * x + c * y + ty}; }
+};
+
+Rigid fromPair(const Minutia& a, const Minutia& b) {
+    Rigid r;
+    r.rot = angDiff(a.theta, b.theta);
+    r.c = std::cos(r.rot), r.s = std::sin(r.rot);
+    r.tx = a.x - (r.c * b.x - r.s * b.y);
+    r.ty = a.y - (r.s * b.x + r.c * b.y);
+    return r;
+}
+
+// Least-squares rigid fit (2D Procrustes) of matched pairs b -> a.
+Rigid fitRigid(const std::vector<P2>& a, const std::vector<P2>& b) {
+    const size_t n = a.size();
+    P2 ma{0, 0}, mb{0, 0};
+    for (size_t i = 0; i < n; ++i) ma.x += a[i].x, ma.y += a[i].y, mb.x += b[i].x, mb.y += b[i].y;
+    ma.x /= n, ma.y /= n, mb.x /= n, mb.y /= n;
+    double sxx = 0, sxy = 0;
+    for (size_t i = 0; i < n; ++i) {
+        float ax = a[i].x - ma.x, ay = a[i].y - ma.y, bx = b[i].x - mb.x, by = b[i].y - mb.y;
+        sxx += bx * ax + by * ay;
+        sxy += bx * ay - by * ax;
+    }
+    Rigid r;
+    r.rot = static_cast<float>(std::atan2(sxy, sxx));
+    r.c = std::cos(r.rot), r.s = std::sin(r.rot);
+    r.tx = ma.x - (r.c * mb.x - r.s * mb.y);
+    r.ty = ma.y - (r.s * mb.x + r.c * mb.y);
+    return r;
+}
+
+struct PairResult { int n = 0; std::vector<P2> pa, pb; };
+
+// Greedy one-to-one minutiae pairing under transform T, with tolerance growing away from the anchor.
+PairResult pairUnder(const std::vector<Minutia>& A, const std::vector<Minutia>& B, const Rigid& T, P2 anchor,
+                     const Params& p) {
+    struct Cand { float d; int i, j; };
+    std::vector<Cand> cs;
+    std::vector<P2> tb(B.size());
+    for (size_t j = 0; j < B.size(); ++j) tb[j] = T.apply(B[j].x, B[j].y);
+    for (size_t i = 0; i < A.size(); ++i)
+        for (size_t j = 0; j < B.size(); ++j) {
+            float dx = A[i].x - tb[j].x, dy = A[i].y - tb[j].y;
+            float d = std::sqrt(dx * dx + dy * dy);
+            float r = std::hypot(A[i].x - anchor.x, A[i].y - anchor.y);
+            if (d > p.mccPairDist + p.mccPairDistK * r) continue;
+            if (std::fabs(angDiff(A[i].theta, B[j].theta + T.rot)) > p.mccPairAngle) continue;
+            cs.push_back({d, static_cast<int>(i), static_cast<int>(j)});
+        }
+    std::sort(cs.begin(), cs.end(), [](const Cand& a, const Cand& b) { return a.d < b.d; });
+    std::vector<char> ua(A.size(), 0), ub(B.size(), 0);
+    PairResult res;
+    for (const auto& c : cs) {
+        if (ua[c.i] || ub[c.j]) continue;
+        ua[c.i] = ub[c.j] = 1;
+        ++res.n;
+        res.pa.push_back({A[c.i].x, A[c.i].y});
+        res.pb.push_back({B[c.j].x, B[c.j].y});
+    }
+    return res;
+}
+
+// Global pairing score: best over seed pairs of n^2 / (overlapA * overlapB).
+double pairingScore(const PreparedTemplate& A, const PreparedTemplate& B,
+                    const std::vector<std::pair<int, int>>& seeds, const Params& p) {
+    double best = 0;
+    const float tol = p.mccPairDist;
+    for (const auto& sd : seeds) {
+        const Minutia &ma = A.m[sd.first], &mb = B.m[sd.second];
+        Rigid T = fromPair(ma, mb);
+        P2 anchor{ma.x, ma.y};
+        PairResult pr = pairUnder(A.all, B.all, T, anchor, p);
+        if (pr.n >= 3) {  // refine the alignment on the matched pairs and pair again
+            T = fitRigid(pr.pa, pr.pb);
+            pr = pairUnder(A.all, B.all, T, anchor, p);
+        }
+        // overlap: minutiae of each template lying inside the other's (transformed) hull
+        std::vector<P2> hb(B.hull.size());
+        for (size_t k = 0; k < hb.size(); ++k) hb[k] = T.apply(B.hull[k].x, B.hull[k].y);
+        Rigid inv;
+        inv.rot = -T.rot, inv.c = T.c, inv.s = -T.s;
+        inv.tx = -(T.c * T.tx + T.s * T.ty);
+        inv.ty = -(-T.s * T.tx + T.c * T.ty);
+        std::vector<P2> ha(A.hull.size());
+        for (size_t k = 0; k < ha.size(); ++k) ha[k] = inv.apply(A.hull[k].x, A.hull[k].y);
+        int oa = 0, ob = 0;
+        for (const auto& m : A.all) oa += nearHull(hb, {m.x, m.y}, tol);
+        for (const auto& m : B.all) ob += nearHull(ha, {m.x, m.y}, tol);
+        float k0 = p.mccPairMinOverlap;
+        double s = double(pr.n) * pr.n / (std::max<float>(oa, k0) * std::max<float>(ob, k0));
+        best = std::max(best, std::min(1.0, s));
+    }
+    return best;
+}
+
+double relaxScore(const PreparedTemplate& A, const PreparedTemplate& B, const std::vector<std::pair<int, int>>& pr,
+                  const std::vector<float>& l0, int nP, const Params& p);
+}  // namespace
 
 void PreparedDeleter::operator()(PreparedTemplate* p) const { delete p; }
 
@@ -77,6 +183,8 @@ PreparedPtr prepare(const Template& t, const Params& p) {
     std::vector<P2> pts;
     for (const auto& m : t.minutiae) pts.push_back({m.x, m.y});
     std::vector<P2> hull = convexHull(pts);
+    out->all = t.minutiae;
+    out->hull = hull;
 
     // cell offsets in the cylinder's local frame
     std::vector<P2> off(NS * NS);
@@ -169,15 +277,7 @@ double match(const PreparedTemplate& A, const PreparedTemplate& B, const Params&
     const int nP = p.mccMinNP +
                    static_cast<int>(std::lround(sigmoidZ(float(nmin), p.mccMuP, p.mccTauP) * (p.mccMaxNP - p.mccMinNP)));
 
-    if (p.mccRelax <= 0) {  // LSS
-        std::vector<float> s = G;
-        int take = std::min<int>(nP, static_cast<int>(s.size()));
-        std::partial_sort(s.begin(), s.begin() + take, s.end(), std::greater<float>());
-        double sum = std::accumulate(s.begin(), s.begin() + take, 0.0);
-        return std::clamp(sum / nP, 0.0, 1.0);
-    }
-
-    // LSS-R: greedy one-to-one top pairs, then relaxation on geometric compatibility
+    // greedy one-to-one top pairs (LSS-R candidates and pairing seeds)
     std::vector<int> order(G.size());
     std::iota(order.begin(), order.end(), 0);
     std::sort(order.begin(), order.end(), [&](int a, int b) { return G[a] > G[b]; });
@@ -194,6 +294,31 @@ double match(const PreparedTemplate& A, const PreparedTemplate& B, const Params&
     }
     const int nR = static_cast<int>(pr.size());
     if (nR == 0) return 0.0;
+
+    double local = 0;
+    if (p.mccRelax <= 0) {  // LSS
+        std::vector<float> s = G;
+        int take = std::min<int>(nP, static_cast<int>(s.size()));
+        std::partial_sort(s.begin(), s.begin() + take, s.end(), std::greater<float>());
+        local = std::clamp(std::accumulate(s.begin(), s.begin() + take, 0.0) / nP, 0.0, 1.0);
+    } else {
+        local = relaxScore(A, B, pr, l0, nP, p);
+    }
+    double s = p.mccLocalScale * local;
+    if (p.mccPairW > 0) {
+        std::vector<std::pair<int, int>> seeds(pr.begin(), pr.begin() + std::min(nR, p.mccPairSeeds));
+        s = (1 - p.mccPairW) * s + p.mccPairW * pairingScore(A, B, seeds, p);
+    }
+    // Monotonic rescale: spreads the decision region over [0,1] so 3-decimal rounding keeps resolution.
+    if (p.scoreTau > 0) s = 1.0 - std::exp(-std::max(0.0, s) / p.scoreTau);
+    return std::clamp(s, 0.0, 1.0);
+}
+
+namespace {
+// LSS-R relaxation on geometric compatibility of the candidate pairs.
+double relaxScore(const PreparedTemplate& A, const PreparedTemplate& B, const std::vector<std::pair<int, int>>& pr,
+                  const std::vector<float>& l0, int nP, const Params& p) {
+    const int nR = static_cast<int>(pr.size());
 
     auto dR = [](const Minutia& m1, const Minutia& m2) {
         return angDiff(m1.theta, std::atan2(m2.y - m1.y, m2.x - m1.x));
@@ -227,5 +352,6 @@ double match(const PreparedTemplate& A, const PreparedTemplate& B, const Params&
     for (int q = 0; q < take; ++q) sum += lam[idx[q]];
     return std::clamp(sum / nP, 0.0, 1.0);
 }
+}  // namespace
 
 }  // namespace fp

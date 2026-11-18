@@ -42,6 +42,13 @@ std::map<std::string, Field> fields(Params& p) {
         {"mccRho2Mu", {&p.mccRho2Mu}},              {"mccRhoTau", {&p.mccRhoTau}},
         {"mccZeroBase", {nullptr, &p.mccZeroBase}}, {"dirFromField", {nullptr, &p.dirFromField}},
         {"minCoherence", {&p.minCoherence}},         {"segCohMin", {&p.segCohMin}},
+        {"oriSigma2", {&p.oriSigma2}},               {"enhPasses", {nullptr, &p.enhPasses}},
+        {"oriSigmaPass2", {&p.oriSigmaPass2}},       {"localFreq", {nullptr, &p.localFreq}},
+        {"qualMin", {&p.qualMin}},                   {"qualRadius", {&p.qualRadius}},
+        {"mccPairW", {&p.mccPairW}},                 {"mccPairSeeds", {nullptr, &p.mccPairSeeds}},
+        {"mccPairDist", {&p.mccPairDist}},           {"mccPairDistK", {&p.mccPairDistK}},
+        {"mccPairAngle", {&p.mccPairAngle}},         {"mccPairMinOverlap", {&p.mccPairMinOverlap}},
+        {"mccLocalScale", {&p.mccLocalScale}},       {"scoreTau", {&p.scoreTau}},
     };
 }
 }  // namespace

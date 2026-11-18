@@ -34,6 +34,10 @@ struct Params {
     // normalization / orientation
     int   normRadius    = 12;
     float oriSigma      = 13.0f;
+    float oriSigma2     = 0.0f;    // >0: coherence-weighted second smoothing pass (px)
+    int   enhPasses     = 2;       // >1: re-estimate orientation on the enhanced image and filter again
+    float oriSigmaPass2 = 5.0f;    // orientation smoothing used on the enhanced image
+    int   localFreq     = 0;       // 1: per-region ridge wavelength in the Gabor filter
     // gabor
     float gaborSigmaU   = 0.50f;   // x wavelength, across ridges
     float gaborSigmaV   = 0.50f;   // x wavelength, along ridges
@@ -44,6 +48,8 @@ struct Params {
     float filterDist    = 1.0f;    // x wavelength
     int   maxMinutiae   = 120;
     float minCoherence  = 0.0f;    // drop minutiae whose local orientation coherence is lower
+    float qualMin       = 0.3f;    // drop minutiae whose local ridge clarity is lower
+    float qualRadius    = 1.0f;    // x wavelength, window radius of the clarity map
     // MCC matcher
     float mccR          = 70.0f;
     int   mccNS         = 16;
@@ -68,6 +74,15 @@ struct Params {
     float mccRho2Mu     = 3.14159265f / 12.0f;  // relaxation: angle consistency (rad)
     float mccRhoTau     = -30.0f;
     int   mccZeroBase   = 1;       // 1 = subtract Psi(0) so empty cells contribute nothing
+    // global pairing consolidation (fused with the MCC local score)
+    float mccPairW      = 0.3f;    // fusion weight of the pairing score, 0 = off
+    int   mccPairSeeds  = 10;      // top candidate pairs tried as alignment anchors
+    float mccPairDist   = 12.0f;   // px, pairing distance tolerance at the anchor
+    float mccPairDistK  = 0.05f;   // tolerance growth per px away from the anchor (distortion)
+    float mccPairAngle  = 3.14159265f / 6.0f;
+    float mccPairMinOverlap = 15.0f;  // minimum overlap count used for normalization
+    float mccLocalScale = 4.0f;    // scale of the MCC local score before fusion
+    float scoreTau      = 0.2f;    // >0: final score = 1 - exp(-s / tau)
     // minutia direction: 0 = ridge trace only, 1 = orientation field + trace for the pi ambiguity
     int   dirFromField  = 1;
 };

@@ -106,8 +106,10 @@ void orientation(const ImgF& n, float sigma, ImgF& theta, ImgF& coh) {
 }
 
 // ---------------------------------------------------------------- ridge wavelength
-float estimateWavelength(const ImgF& n, const ImgU8& mask, const ImgF& theta, const ImgF& coh, int B) {
+float estimateWavelength(const ImgF& n, const ImgU8& mask, const ImgF& theta, const ImgF& coh, int B,
+                         ImgF* blockLam = nullptr) {
     std::vector<float> lams;
+    if (blockLam) *blockLam = ImgF((n.w + B - 1) / B, (n.h + B - 1) / B, 0.f);
     const int L = 2 * B, W = B;
     std::vector<float> s(L), t(L);
     for (int cy = B / 2; cy < n.h; cy += B)
@@ -131,7 +133,10 @@ float estimateWavelength(const ImgF& n, const ImgU8& mask, const ImgF& theta, co
                 }
             if (cnt >= 2) {
                 float lam = float(last - first) / (cnt - 1);
-                if (lam >= 4 && lam <= 20) lams.push_back(lam);
+                if (lam >= 4 && lam <= 20) {
+                    lams.push_back(lam);
+                    if (blockLam) blockLam->at(cx / B, cy / B) = lam;
+                }
             }
         }
     if (lams.size() < 3) return 9.f;
@@ -139,44 +144,126 @@ float estimateWavelength(const ImgF& n, const ImgU8& mask, const ImgF& theta, co
     return std::clamp(lams[lams.size() / 2], 5.f, 16.f);
 }
 
-// ---------------------------------------------------------------- gabor
-ImgF gaborEnhance(const ImgF& n, const ImgU8& mask, const ImgF& theta, float lam, const Params& p) {
-    const int NB = std::max(4, p.gaborBins);
-    const float su = p.gaborSigmaU * lam, sv = p.gaborSigmaV * lam;
-    const int r = static_cast<int>(std::ceil(3.f * std::max(su, sv)));
-    const int K = 2 * r + 1;
-    std::vector<std::vector<float>> kern(NB, std::vector<float>(K * K));
-    for (int b = 0; b < NB; ++b) {
-        float th = b * kPi / NB + kPi / 2;  // normal to ridges
-        float c = std::cos(th), s = std::sin(th);
-        double sum = 0;
-        for (int y = -r; y <= r; ++y)
-            for (int x = -r; x <= r; ++x) {
-                float u = x * c + y * s, v = -x * s + y * c;
-                float g = std::exp(-0.5f * (u * u / (su * su) + v * v / (sv * sv))) * std::cos(2 * kPi * u / lam);
-                kern[b][(y + r) * K + x + r] = g;
-                sum += g;
-            }
-        float mean = static_cast<float>(sum / (K * K));
-        for (auto& g : kern[b]) g -= mean;
+// Per-pixel wavelength from sparse block estimates: fill gaps, smooth, upsample.
+ImgF wavelengthMap(ImgF blk, float global, int B, int w, int h) {
+    ImgF val(blk.w, blk.h), wt(blk.w, blk.h);
+    for (size_t i = 0; i < blk.d.size(); ++i) {
+        bool has = blk.d[i] > 0;
+        val.d[i] = has ? std::clamp(blk.d[i], 0.7f * global, 1.4f * global) : 0.f;
+        wt.d[i] = has;
     }
+    gaussianBlur(val, 1.5f);
+    gaussianBlur(wt, 1.5f);
+    for (size_t i = 0; i < blk.d.size(); ++i) {
+        float a = std::min(1.f, wt.d[i] * 2.f);  // fall back to the global value where estimates are sparse
+        blk.d[i] = wt.d[i] > 1e-3f ? a * (val.d[i] / wt.d[i]) + (1 - a) * global : global;
+    }
+    ImgF out(w, h);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) out.at(x, y) = bilinear(blk, (x + 0.5f) / B - 0.5f, (y + 0.5f) / B - 0.5f);
+    return out;
+}
+
+// Second-pass orientation smoothing: blend the local orientation with a heavily smoothed field,
+// trusting the local estimate in proportion to its coherence.
+void smoothOrientation(ImgF& theta, const ImgF& coh, float sigma) {
+    ImgF sx(theta.w, theta.h), sy(theta.w, theta.h);
+    for (size_t i = 0; i < theta.d.size(); ++i) {
+        sx.d[i] = coh.d[i] * std::cos(2 * theta.d[i]);
+        sy.d[i] = coh.d[i] * std::sin(2 * theta.d[i]);
+    }
+    gaussianBlur(sx, sigma);
+    gaussianBlur(sy, sigma);
+    for (size_t i = 0; i < theta.d.size(); ++i) {
+        float c = std::clamp(coh.d[i], 0.f, 1.f);
+        float ln = std::hypot(sx.d[i], sy.d[i]) + 1e-6f;
+        float ax = c * std::cos(2 * theta.d[i]) + (1 - c) * sx.d[i] / ln;
+        float ay = c * std::sin(2 * theta.d[i]) + (1 - c) * sy.d[i] / ln;
+        float t = 0.5f * std::atan2(ay, ax);
+        if (t < 0) t += kPi;
+        if (t >= kPi) t -= kPi;
+        theta.d[i] = t;
+    }
+}
+
+// Local ridge clarity: normalized correlation between the normalized image and its Gabor response
+// over a window of radius r. Clear ridge-valley structure -> close to 1; noise/smudge -> near 0.
+ImgF clarityMap(const ImgF& n, const ImgF& e, const ImgU8& mask, int r) {
+    ImgF ne(n.w, n.h), nn(n.w, n.h), ee(n.w, n.h);
+    for (size_t i = 0; i < n.d.size(); ++i) {
+        float a = mask.d[i] ? n.d[i] : 0.f, b = mask.d[i] ? e.d[i] : 0.f;
+        ne.d[i] = a * b, nn.d[i] = a * a, ee.d[i] = b * b;
+    }
+    ImgF mne, mnn, mee;
+    boxMean(ne, mne, r);
+    boxMean(nn, mnn, r);
+    boxMean(ee, mee, r);
+    ImgF q(n.w, n.h, 0.f);
+    for (size_t i = 0; i < n.d.size(); ++i)
+        q.d[i] = std::max(0.f, mne.d[i]) / (std::sqrt(mnn.d[i] * mee.d[i]) + 1e-6f);
+    return q;
+}
+
+// ---------------------------------------------------------------- gabor
+// Oriented Gabor filtering. With lamMap, a kernel bank per 0.5 px wavelength bin is used.
+ImgF gaborEnhance(const ImgF& n, const ImgU8& mask, const ImgF& theta, float lam, const Params& p,
+                  const ImgF* lamMap = nullptr) {
+    const int NB = std::max(4, p.gaborBins);
+    struct Bank { int r = 0, K = 0; std::vector<std::vector<float>> k; };
+    auto makeBank = [&](float L) {
+        Bank bk;
+        const float su = p.gaborSigmaU * L, sv = p.gaborSigmaV * L;
+        bk.r = static_cast<int>(std::ceil(3.f * std::max(su, sv)));
+        bk.K = 2 * bk.r + 1;
+        bk.k.assign(NB, std::vector<float>(static_cast<size_t>(bk.K) * bk.K));
+        for (int b = 0; b < NB; ++b) {
+            float th = b * kPi / NB + kPi / 2;  // normal to ridges
+            float c = std::cos(th), s = std::sin(th);
+            double sum = 0;
+            for (int y = -bk.r; y <= bk.r; ++y)
+                for (int x = -bk.r; x <= bk.r; ++x) {
+                    float u = x * c + y * s, v = -x * s + y * c;
+                    float g = std::exp(-0.5f * (u * u / (su * su) + v * v / (sv * sv))) * std::cos(2 * kPi * u / L);
+                    bk.k[b][(y + bk.r) * bk.K + x + bk.r] = g;
+                    sum += g;
+                }
+            float mean = static_cast<float>(sum / (bk.K * bk.K));
+            for (auto& g : bk.k[b]) g -= mean;
+        }
+        return bk;
+    };
+    const float step = 0.5f;
+    std::vector<Bank> banks;
+    float lamMin = lam, lamMax = lam;
+    if (lamMap) {
+        for (float v : lamMap->d) lamMin = std::min(lamMin, v), lamMax = std::max(lamMax, v);
+        for (float L = lamMin; L <= lamMax + 0.5f * step; L += step) banks.push_back(makeBank(L));
+    } else {
+        banks.push_back(makeBank(lam));
+    }
+    int r = 0;
+    for (const auto& b : banks) r = std::max(r, b.r);
     // padded copy for branch-free inner loop
     const int pw = n.w + 2 * r;
     std::vector<float> pad(static_cast<size_t>(pw) * (n.h + 2 * r));
     for (int y = 0; y < n.h + 2 * r; ++y)
         for (int x = 0; x < pw; ++x) pad[(size_t)y * pw + x] = n.clampAt(x - r, y - r);
 
+    const int nBanks = static_cast<int>(banks.size());
     ImgF e(n.w, n.h, 0.f);
     for (int y = 0; y < n.h; ++y)
         for (int x = 0; x < n.w; ++x) {
             if (!mask.at(x, y)) continue;
+            int bi = lamMap ? std::clamp(static_cast<int>(std::lround((lamMap->at(x, y) - lamMin) / step)), 0, nBanks - 1) : 0;
+            const Bank& bk = banks[bi];
             int b = static_cast<int>(std::lround(theta.at(x, y) / kPi * NB)) % NB;
-            const float* k = kern[b].data();
+            const float* k = bk.k[b].data();
+            const int off = r - bk.r;
             float acc = 0;
-            for (int j = 0; j < K; ++j) {
-                const float* row = &pad[(size_t)(y + j) * pw + x];
-                const float* kr = k + j * K;
-                for (int i = 0; i < K; ++i) acc += row[i] * kr[i];
+            for (int j = 0; j < bk.K; ++j) {
+                const float* row = &pad[(size_t)(y + off + j) * pw + x + off];
+                const float* kr = k + j * bk.K;
+                for (int i = 0; i < bk.K; ++i) acc += row[i] * kr[i];
             }
             e.at(x, y) = acc;
         }
@@ -230,7 +317,7 @@ TraceResult trace(const ImgU8& sk, Pt center, Pt start, int maxSteps) {
     return {cur, steps};
 }
 
-std::vector<Minutia> detectMinutiae(const ImgU8& sk, const ImgF& dist, const ImgF& coh, const ImgF& field,
+std::vector<Minutia> detectMinutiae(const ImgU8& sk, const ImgF& dist, const ImgF& coh, const ImgF& qual, const ImgF& field,
                                     float lam, const Params& p) {
     std::vector<Minutia> out;
     // Snap a traced direction to the (smoother) orientation field, keeping the trace's sense.
@@ -243,7 +330,8 @@ std::vector<Minutia> detectMinutiae(const ImgU8& sk, const ImgF& dist, const Img
     const int L = std::max(3, static_cast<int>(std::lround(p.traceLen * lam)));
     for (int y = 1; y < sk.h - 1; ++y)
         for (int x = 1; x < sk.w - 1; ++x) {
-            if (!sk.at(x, y) || dist.at(x, y) < margin || coh.at(x, y) < p.minCoherence) continue;
+            if (!sk.at(x, y) || dist.at(x, y) < margin || coh.at(x, y) < p.minCoherence ||
+                qual.at(x, y) < p.qualMin) continue;
             int v[8];
             for (int i = 0; i < 8; ++i) v[i] = sk.at(x + kDX[i], y + kDY[i]);
             // runs of 1s in circular order -> branches
@@ -265,7 +353,7 @@ std::vector<Minutia> detectMinutiae(const ImgU8& sk, const ImgF& dist, const Img
                 m.x = float(x), m.y = float(y);
                 m.theta = refine(std::atan2(float(t.end.y - y), float(t.end.x - x)), x, y);  // into ridge body
                 m.type = kEnding;
-                m.quality = static_cast<uint8_t>(std::clamp(coh.at(x, y), 0.f, 1.f) * 100);
+                m.quality = static_cast<uint8_t>(std::clamp(qual.at(x, y), 0.f, 1.f) * 100);
                 out.push_back(m);
             } else if (runs == 3) {
                 float a[3];
@@ -287,7 +375,7 @@ std::vector<Minutia> detectMinutiae(const ImgU8& sk, const ImgF& dist, const Img
                 m.x = float(x), m.y = float(y);
                 m.theta = refine(std::atan2(std::sin(a[bi]) + std::sin(a[bj]), std::cos(a[bi]) + std::cos(a[bj])), x, y);
                 m.type = kBifurcation;
-                m.quality = static_cast<uint8_t>(std::clamp(coh.at(x, y), 0.f, 1.f) * 100);
+                m.quality = static_cast<uint8_t>(std::clamp(qual.at(x, y), 0.f, 1.f) * 100);
                 out.push_back(m);
             }
         }
@@ -335,8 +423,22 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
     ImgF theta, coh;
     orientation(n, p.oriSigma, theta, coh);
     ImgU8 mask = segment(img, coh, p);
-    float lam = estimateWavelength(n, mask, theta, coh, p.segBlock);
-    ImgF e = gaborEnhance(n, mask, theta, lam, p);
+    if (p.oriSigma2 > 0) smoothOrientation(theta, coh, p.oriSigma2);
+    ImgF blockLam;
+    float lam = estimateWavelength(n, mask, theta, coh, p.segBlock, &blockLam);
+    ImgF lamMap;
+    if (p.localFreq) lamMap = wavelengthMap(blockLam, lam, p.segBlock, width, height);
+    const ImgF* lm = p.localFreq ? &lamMap : nullptr;
+    ImgF e = gaborEnhance(n, mask, theta, lam, p, lm);
+    for (int pass = 1; pass < p.enhPasses; ++pass) {
+        // Re-estimate orientation on the enhanced image (cleaner gradients), then filter the original again.
+        ImgF en = normalize(e, p.normRadius);
+        ImgF th2, coh2;
+        orientation(en, p.oriSigmaPass2, th2, coh2);
+        if (p.oriSigma2 > 0) smoothOrientation(th2, coh2, p.oriSigma2);
+        theta = th2;
+        e = gaborEnhance(n, mask, theta, lam, p, lm);
+    }
 
     ImgU8 ridge(width, height);
     for (size_t i = 0; i < ridge.d.size(); ++i) ridge.d[i] = mask.d[i] && e.d[i] < 0.f;
@@ -348,7 +450,8 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
     zhangSuenThin(ridge);
 
     ImgF dist = chamferDistance(mask);
-    std::vector<Minutia> raw = detectMinutiae(ridge, dist, coh, theta, lam, p);
+    ImgF qual = clarityMap(n, e, mask, std::max(2, static_cast<int>(std::lround(p.qualRadius * lam))));
+    std::vector<Minutia> raw = detectMinutiae(ridge, dist, coh, qual, theta, lam, p);
     out.minutiae = filterMinutiae(raw, lam, p);
 
     if (dbg) {
