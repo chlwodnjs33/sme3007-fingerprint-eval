@@ -49,6 +49,9 @@ std::map<std::string, Field> fields(Params& p) {
         {"mccPairDist", {&p.mccPairDist}},           {"mccPairDistK", {&p.mccPairDistK}},
         {"mccPairAngle", {&p.mccPairAngle}},         {"mccPairMinOverlap", {&p.mccPairMinOverlap}},
         {"mccLocalScale", {&p.mccLocalScale}},       {"scoreTau", {&p.scoreTau}},
+        {"ofW", {&p.ofW}},                           {"ofBlock", {nullptr, &p.ofBlock}},
+        {"ofMinOverlap", {&p.ofMinOverlap}},         {"scoreMode", {nullptr, &p.scoreMode}},
+        {"alignJoint", {nullptr, &p.alignJoint}},
     };
 }
 }  // namespace

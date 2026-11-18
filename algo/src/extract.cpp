@@ -454,6 +454,36 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
     std::vector<Minutia> raw = detectMinutiae(ridge, dist, coh, qual, theta, lam, p);
     out.minutiae = filterMinutiae(raw, lam, p);
 
+    // Block orientation field (doubled-angle mean weighted by clarity) for orientation-field matching.
+    {
+        const int B = std::clamp(p.ofBlock, 4, 64);
+        out.ofBlock = B;
+        out.ofW = (width + B - 1) / B;
+        out.ofH = (height + B - 1) / B;
+        out.ofDir.assign(static_cast<size_t>(out.ofW) * out.ofH, 255);
+        out.ofQual.assign(out.ofDir.size(), 0);
+        for (int by = 0; by < out.ofH; ++by)
+            for (int bx = 0; bx < out.ofW; ++bx) {
+                double sx = 0, sy = 0, q = 0;
+                int inMask = 0, cnt = 0;
+                for (int y = by * B; y < std::min(height, (by + 1) * B); ++y)
+                    for (int x = bx * B; x < std::min(width, (bx + 1) * B); ++x) {
+                        ++cnt;
+                        if (!mask.at(x, y)) continue;
+                        ++inMask;
+                        float w = qual.at(x, y) + 0.05f;
+                        sx += w * std::cos(2 * theta.at(x, y)), sy += w * std::sin(2 * theta.at(x, y));
+                        q += qual.at(x, y);
+                    }
+                if (inMask * 2 < cnt) continue;
+                float t = 0.5f * static_cast<float>(std::atan2(sy, sx));
+                if (t < 0) t += kPi;
+                const size_t k = static_cast<size_t>(by) * out.ofW + bx;
+                out.ofDir[k] = static_cast<uint8_t>(std::lround(t / kPi * 180.f) % 180);
+                out.ofQual[k] = static_cast<uint8_t>(std::clamp(q / inMask, 0.0, 1.0) * 255);
+            }
+    }
+
     if (dbg) {
         const size_t N = img.d.size();
         dbg->mask.resize(N), dbg->enhanced.resize(N), dbg->binary.resize(N), dbg->skeleton.resize(N);

@@ -2,6 +2,8 @@
 // header carries everything needed to parse it safely).
 //   "FPT1" | u16 version | u16 width | u16 height | u16 count | count x Rec
 //   Rec = u16 x | u16 y | u16 theta(0..65535 = 0..2pi) | u8 type | u8 quality
+// Version 2 appends the block orientation field:
+//   u8 block | u16 bw | u16 bh | bw*bh x (u8 dir 0..179 deg, 255 = background | u8 quality 0..255)
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -10,7 +12,7 @@
 
 namespace fp {
 namespace {
-constexpr uint16_t kVersion = 1;
+constexpr uint16_t kVersion = 2;
 constexpr size_t kHeader = 12, kRec = 8;
 constexpr float kTwoPi = 6.28318530718f;
 
@@ -34,12 +36,22 @@ std::vector<uint8_t> serialize(const Template& t) {
         b.push_back(m.type);
         b.push_back(m.quality);
     }
+    b.push_back(static_cast<uint8_t>(t.ofBlock));
+    put16(b, static_cast<uint16_t>(t.ofW));
+    put16(b, static_cast<uint16_t>(t.ofH));
+    for (size_t i = 0; i < t.ofDir.size(); ++i) {
+        b.push_back(t.ofDir[i]);
+        b.push_back(t.ofQual[i]);
+    }
     return b;
 }
 
 bool deserialize(const uint8_t* d, size_t maxLen, Template& out) {
     out = Template{};
-    if (!d || maxLen < kHeader || std::memcmp(d, "FPT1", 4) != 0 || get16(d + 4) != kVersion) return false;
+    if (!d || maxLen < kHeader || std::memcmp(d, "FPT1", 4) != 0 || get16(d + 4) < 1 ||
+        get16(d + 4) > kVersion)
+        return false;
+    const uint16_t ver = get16(d + 4);
     out.width = get16(d + 6);
     out.height = get16(d + 8);
     size_t n = get16(d + 10);
@@ -53,6 +65,19 @@ bool deserialize(const uint8_t* d, size_t maxLen, Template& out) {
         m.theta = get16(r + 4) / 65536.f * kTwoPi;
         m.type = r[6];
         m.quality = r[7];
+    }
+    if (ver >= 2) {
+        size_t off = kHeader + n * kRec;
+        if (off + 5 > maxLen) return false;
+        out.ofBlock = d[off];
+        out.ofW = get16(d + off + 1);
+        out.ofH = get16(d + off + 3);
+        size_t cells = static_cast<size_t>(out.ofW) * out.ofH;
+        off += 5;
+        if (off + 2 * cells > maxLen) return false;
+        out.ofDir.resize(cells);
+        out.ofQual.resize(cells);
+        for (size_t i = 0; i < cells; ++i) out.ofDir[i] = d[off + 2 * i], out.ofQual[i] = d[off + 2 * i + 1];
     }
     return true;
 }

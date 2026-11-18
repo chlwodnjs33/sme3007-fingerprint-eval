@@ -64,6 +64,9 @@ struct PreparedTemplate {
     int cellsInCircle = 0;
     std::vector<Minutia> all;             // every minutia (for global pairing)
     std::vector<P2> hull;                 // convex hull of all minutiae
+    int ofBlock = 0, ofW = 0, ofH = 0;    // orientation field (see Template)
+    std::vector<uint8_t> ofDir, ofQual;
+    int ofValid = 0;
 };
 
 namespace {
@@ -135,8 +138,9 @@ PairResult pairUnder(const std::vector<Minutia>& A, const std::vector<Minutia>& 
 
 // Global pairing score: best over seed pairs of n^2 / (overlapA * overlapB).
 double pairingScore(const PreparedTemplate& A, const PreparedTemplate& B,
-                    const std::vector<std::pair<int, int>>& seeds, const Params& p) {
-    double best = 0;
+                    const std::vector<std::pair<int, int>>& seeds, const Params& p, Rigid* bestT,
+                    std::vector<std::pair<Rigid, double>>* all = nullptr) {
+    double best = -1;
     const float tol = p.mccPairDist;
     for (const auto& sd : seeds) {
         const Minutia &ma = A.m[sd.first], &mb = B.m[sd.second];
@@ -161,9 +165,44 @@ double pairingScore(const PreparedTemplate& A, const PreparedTemplate& B,
         for (const auto& m : B.all) ob += nearHull(ha, {m.x, m.y}, tol);
         float k0 = p.mccPairMinOverlap;
         double s = double(pr.n) * pr.n / (std::max<float>(oa, k0) * std::max<float>(ob, k0));
-        best = std::max(best, std::min(1.0, s));
+        if (all) all->push_back({T, std::min(1.0, s)});
+        if (s > best) {
+            best = s;
+            if (bestT) *bestT = T;
+        }
     }
-    return best;
+    return std::clamp(best, 0.0, 1.0);
+}
+
+// Orientation-field agreement of A and B (B mapped into A's frame by T), in [0,1].
+double orientationScore(const PreparedTemplate& A, const PreparedTemplate& B, const Rigid& T, const Params& p) {
+    if (A.ofValid == 0 || B.ofValid == 0) return 0;
+    const float rotDeg = T.rot * 180.f / kPi;
+    // inverse transform: A frame -> B frame
+    const float c = T.c, s = -T.s;
+    const float tx = -(T.c * T.tx + T.s * T.ty), ty = -(-T.s * T.tx + T.c * T.ty);
+    double sw = 0, sa = 0;
+    int overlap = 0;
+    for (int by = 0; by < A.ofH; ++by)
+        for (int bx = 0; bx < A.ofW; ++bx) {
+            const size_t ka = static_cast<size_t>(by) * A.ofW + bx;
+            if (A.ofDir[ka] == 255) continue;
+            float x = (bx + 0.5f) * A.ofBlock, y = (by + 0.5f) * A.ofBlock;
+            float xb = c * x - s * y + tx, yb = s * x + c * y + ty;
+            int ix = static_cast<int>(std::floor(xb / B.ofBlock)), iy = static_cast<int>(std::floor(yb / B.ofBlock));
+            if (ix < 0 || iy < 0 || ix >= B.ofW || iy >= B.ofH) continue;
+            const size_t kb = static_cast<size_t>(iy) * B.ofW + ix;
+            if (B.ofDir[kb] == 255) continue;
+            ++overlap;
+            float d = (A.ofDir[ka] - (B.ofDir[kb] + rotDeg)) * kPi / 180.f;
+            float w = (A.ofQual[ka] / 255.f) * (B.ofQual[kb] / 255.f) + 1e-3f;
+            sw += w;
+            sa += w * std::cos(2 * d);
+        }
+    if (overlap == 0 || sw <= 0) return 0;
+    double agree = std::max(0.0, sa / sw);
+    double frac = double(overlap) / std::min(A.ofValid, B.ofValid);
+    return agree * std::min(1.0, frac / std::max(1e-3f, p.ofMinOverlap));
 }
 
 double relaxScore(const PreparedTemplate& A, const PreparedTemplate& B, const std::vector<std::pair<int, int>>& pr,
@@ -185,6 +224,9 @@ PreparedPtr prepare(const Template& t, const Params& p) {
     std::vector<P2> hull = convexHull(pts);
     out->all = t.minutiae;
     out->hull = hull;
+    out->ofBlock = t.ofBlock, out->ofW = t.ofW, out->ofH = t.ofH;
+    out->ofDir = t.ofDir, out->ofQual = t.ofQual;
+    for (uint8_t d : t.ofDir) out->ofValid += d != 255;
 
     // cell offsets in the cylinder's local frame
     std::vector<P2> off(NS * NS);
@@ -304,11 +346,29 @@ double match(const PreparedTemplate& A, const PreparedTemplate& B, const Params&
     } else {
         local = relaxScore(A, B, pr, l0, nP, p);
     }
-    double s = p.mccLocalScale * local;
-    if (p.mccPairW > 0) {
+    if (p.scoreMode == 1) return local;
+    double pair = 0, of = 0;
+    const bool needPair = p.mccPairW > 0 || p.ofW > 0 || p.scoreMode >= 2;
+    if (needPair) {
         std::vector<std::pair<int, int>> seeds(pr.begin(), pr.begin() + std::min(nR, p.mccPairSeeds));
-        s = (1 - p.mccPairW) * s + p.mccPairW * pairingScore(A, B, seeds, p);
+        Rigid T;
+        std::vector<std::pair<Rigid, double>> cands;
+        pair = pairingScore(A, B, seeds, p, &T, p.alignJoint ? &cands : nullptr);
+        if (p.scoreMode == 2) return pair;
+        if (p.alignJoint && p.ofW > 0 && p.scoreMode == 0) {
+            // choose the alignment maximizing the combined pairing + orientation evidence
+            double best = -1;
+            for (const auto& c : cands) {
+                double o = orientationScore(A, B, c.first, p);
+                double v = p.mccPairW * c.second + p.ofW * o;
+                if (v > best) best = v, pair = c.second, of = o;
+            }
+        } else if (p.ofW > 0 || p.scoreMode == 3) {
+            of = orientationScore(A, B, T, p);
+        }
+        if (p.scoreMode == 3) return of;
     }
+    double s = (1 - p.mccPairW - p.ofW) * p.mccLocalScale * local + p.mccPairW * pair + p.ofW * of;
     // Monotonic rescale: spreads the decision region over [0,1] so 3-decimal rounding keeps resolution.
     if (p.scoreTau > 0) s = 1.0 - std::exp(-std::max(0.0, s) / p.scoreTau);
     return std::clamp(s, 0.0, 1.0);
