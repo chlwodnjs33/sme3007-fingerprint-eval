@@ -66,6 +66,53 @@ int main(int argc, char** argv) {
         std::printf("%-14s ret=%d%d%d/%d%d tpl=%d/%dB genuine=%.3f impostor=%.3f %s\n", d.db, e.ret, g.ret,
                     i.ret, rg, ri, e.size, g.size, gen, imp, ok ? "OK" : "FAIL");
     }
+    // Robustness: synthetic degenerate images for every supported iType must not crash, and must either
+    // fail cleanly (ret 0) or produce a template that compares to a score in [0,1].
+    const struct { int iType, w, h; } types[] = {{1, 448, 478}, {2, 300, 300}, {3, 640, 480},
+                                                 {5, 280, 320}, {7, 292, 525}, {8, 248, 292}, {9, 288, 320}};
+    std::vector<std::vector<unsigned char>> tpls;
+    for (const auto& t : types) {
+        const char* names[] = {"white", "black", "noise", "stripes"};
+        for (int kind = 0; kind < 4; ++kind) {
+            std::vector<unsigned char> img(static_cast<size_t>(t.w) * t.h);
+            unsigned rnd = 12345;
+            for (size_t i = 0; i < img.size(); ++i) {
+                rnd = rnd * 1103515245u + 12345u;
+                int x = static_cast<int>(i % t.w);
+                img[i] = kind == 0 ? 255 : kind == 1 ? 0 : kind == 2 ? (rnd >> 16) & 0xff
+                                                                   : (x / 4) % 2 ? 40 : 210;
+            }
+            std::vector<unsigned char> tpl(1000000, 0);
+            int size = 0, code = 0;
+            char msg[256] = {};
+            int ret = gEnroll(t.iType, img.data(), tpl.data(), &size, &code, msg);
+            bool ok = ret == 0 || (ret == 1 && size > 0 && size < 1000000);
+            if (ret == 1) {
+                int rc = 0;
+                char m2[256] = {};
+                double s = -1;
+                int r2 = gCompare(tpl.data(), tpl.data(), &s, &rc, m2);
+                ok = ok && r2 == 1 && s >= 0 && s <= 1;
+                tpls.push_back(tpl);
+            }
+            failures += !ok;
+            if (!ok) std::printf("iType %d %-7s ret=%d size=%d code=%d FAIL\n", t.iType, names[kind], ret, size, code);
+        }
+    }
+    // cross-type comparisons (different image sizes) must also stay in range
+    int crossBad = 0;
+    for (size_t i = 0; i < tpls.size(); ++i)
+        for (size_t j = 0; j < tpls.size(); j += 3) {
+            double s = -1;
+            int rc = 0;
+            char m2[256] = {};
+            int r = gCompare(tpls[i].data(), tpls[j].data(), &s, &rc, m2);
+            crossBad += !(r == 1 && s >= 0 && s <= 1);
+        }
+    failures += crossBad > 0;
+    std::printf("robustness    %zu degenerate templates, cross-compare failures=%d %s\n", tpls.size(), crossBad,
+                crossBad ? "FAIL" : "OK");
+
     Result bad = extract(gEnroll, 42, data + "/FVC2000_DB3_B/101_1.tif");
     bool badOk = bad.ret == 0 && bad.code != 0;
     failures += !badOk;

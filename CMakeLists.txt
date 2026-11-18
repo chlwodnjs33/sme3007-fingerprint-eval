@@ -27,6 +27,15 @@ add_library(fpcore STATIC
   algo/src/params.cpp
 )
 target_include_directories(fpcore PUBLIC algo/include)
+# Allow reassociation so the filter/correlation inner loops vectorize (results stay deterministic per build).
+option(FP_FAST_MATH "Build the algorithm core with fast floating-point math" ON)
+if(FP_FAST_MATH)
+  if(MSVC)
+    target_compile_options(fpcore PRIVATE /fp:fast)
+  else()
+    target_compile_options(fpcore PRIVATE -ffast-math -fno-finite-math-only)
+  endif()
+endif()
 
 # ---- KISA-compatible DLL ----
 add_library(FpAlgo SHARED algo/src/kisa_api.cpp)

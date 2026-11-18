@@ -27,7 +27,7 @@ std::map<std::string, Field> fields(Params& p) {
         {"normRadius", {nullptr, &p.normRadius}},   {"oriSigma", {&p.oriSigma}},
         {"gaborSigmaU", {&p.gaborSigmaU}},          {"gaborSigmaV", {&p.gaborSigmaV}},
         {"gaborBins", {nullptr, &p.gaborBins}},     {"borderMargin", {&p.borderMargin}},
-        {"traceLen", {&p.traceLen}},                {"filterDist", {&p.filterDist}},
+        {"traceLen", {&p.traceLen}},                {"filterGap", {&p.filterGap}},                {"filterDist", {&p.filterDist}},
         {"maxMinutiae", {nullptr, &p.maxMinutiae}}, {"mccR", {&p.mccR}},
         {"mccNS", {nullptr, &p.mccNS}},             {"mccND", {nullptr, &p.mccND}},
         {"mccSigmaS", {&p.mccSigmaS}},              {"mccSigmaD", {&p.mccSigmaD}},
@@ -54,6 +54,13 @@ std::map<std::string, Field> fields(Params& p) {
         {"alignJoint", {nullptr, &p.alignJoint}},
         {"symmetric", {nullptr, &p.symmetric}},
         {"ofSource", {nullptr, &p.ofSource}},
+        {"minuDirField", {nullptr, &p.minuDirField}}, {"mccValid", {nullptr, &p.mccValid}},
+        {"pairOverlapFg", {nullptr, &p.pairOverlapFg}},
+        {"houghPeaks", {nullptr, &p.houghPeaks}},   {"houghRotStep", {&p.houghRotStep}},
+        {"houghTStep", {&p.houghTStep}},             {"houghMaxRot", {&p.houghMaxRot}},
+        {"tpsMode", {nullptr, &p.tpsMode}},         {"tpsMinPairs", {nullptr, &p.tpsMinPairs}},
+        {"tpsLambda", {&p.tpsLambda}},               {"tpsPairDist", {&p.tpsPairDist}},
+        {"tpsRdShift", {nullptr, &p.tpsRdShift}},
         {"rdW", {&p.rdW}},                           {"rdScale", {nullptr, &p.rdScale}},
         {"rdBlock", {nullptr, &p.rdBlock}},         {"rdShift", {nullptr, &p.rdShift}},
     };
@@ -69,6 +76,35 @@ const Profile* findProfile(int iType) {
 const Params& defaultParams() {
     static const Params p;
     return p;
+}
+
+namespace {
+struct Override { int iType; const char* name; double value; };
+// FVC2004 DB1 (iType 3) was captured with deliberately exaggerated skin distortion: use elastic (TPS) re-scoring.
+const Override kSensorOverrides[] = {
+    {3, "tpsMode", 1}, {3, "tpsPairDist", 12}, {3, "tpsRdShift", 2},
+};
+}  // namespace
+
+Params paramsForType(const Params& base, int iType) {
+    Params out = base;
+    Params def = defaultParams();
+    auto fo = fields(out), fd = fields(def);
+    for (const auto& o : kSensorOverrides) {
+        if (o.iType != iType) continue;
+        auto it = fo.find(o.name);
+        if (it == fo.end()) continue;
+        const Field& d = fd[o.name];
+        bool atDefault = it->second.f ? (*it->second.f == *d.f) : (*it->second.i == *d.i);
+        if (atDefault) setParam(out, o.name, o.value);
+    }
+    return out;
+}
+
+int typeForSize(int width, int height) {
+    for (const auto& p : kProfiles)
+        if (p.width == width && p.height == height) return p.iType;
+    return 0;
 }
 
 bool setParam(Params& p, const std::string& name, double value) {

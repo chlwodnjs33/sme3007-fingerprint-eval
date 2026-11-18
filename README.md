@@ -44,3 +44,11 @@ cmake --build build
 build/fpbench                         # 3개 DB 전체 벤치마크
 source tools/exp.sh; run mytag oriSigma=10   # 파라미터 바꿔 실험
 ```
+
+개선이 잡음인지 확인 (손가락 단위 부트스트랩, P(better) 95% 이상이면 확실한 개선):
+
+```sh
+build/fpbench --no-round --dump-scores experiments/cmp/base
+build/fpbench --no-round --dump-scores experiments/cmp/var --set gaborSigmaU=0.45
+python tools/compare.py experiments/cmp/base experiments/cmp/var
+```

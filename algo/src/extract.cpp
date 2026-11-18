@@ -384,12 +384,22 @@ std::vector<Minutia> detectMinutiae(const ImgU8& sk, const ImgF& dist, const Img
 
 std::vector<Minutia> filterMinutiae(const std::vector<Minutia>& in, float lam, const Params& p) {
     const float D = p.filterDist * lam, D2 = D * D;
+    const float G = p.filterGap * lam, G2 = G * G;
     std::vector<char> drop(in.size(), 0);
     for (size_t i = 0; i < in.size(); ++i)
         for (size_t j = i + 1; j < in.size(); ++j) {
             float dx = in[i].x - in[j].x, dy = in[i].y - in[j].y;
-            if (dx * dx + dy * dy >= D2) continue;
             bool bothEnd = in[i].type == kEnding && in[j].type == kEnding;
+            float d2 = dx * dx + dy * dy;
+            if (bothEnd && d2 >= D2 && d2 < G2) {
+                // longer ridge gap (dry/dotted ridges): endings facing each other along the line joining them.
+                // Ending direction points into its ridge body, so i's outward direction (theta+pi) points at j.
+                float a = std::atan2(in[j].y - in[i].y, in[j].x - in[i].x);
+                if (std::fabs(angDiff(in[i].theta + kPi, a)) < 0.5f && std::fabs(angDiff(in[j].theta, a)) < 0.5f)
+                    drop[i] = drop[j] = 1;
+                continue;
+            }
+            if (d2 >= D2) continue;
             if (bothEnd) {
                 // broken ridge: two endings facing each other
                 if (std::fabs(angDiff(in[i].theta, in[j].theta)) > 2.3f) drop[i] = drop[j] = 1;
@@ -452,7 +462,7 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
 
     ImgF dist = chamferDistance(mask);
     ImgF qual = clarityMap(n, e, mask, std::max(2, static_cast<int>(std::lround(p.qualRadius * lam))));
-    std::vector<Minutia> raw = detectMinutiae(ridge, dist, coh, qual, theta, lam, p);
+    std::vector<Minutia> raw = detectMinutiae(ridge, dist, coh, qual, p.minuDirField == 1 ? theta0 : theta, lam, p);
     out.minutiae = filterMinutiae(raw, lam, p);
 
     // Block orientation field (doubled-angle mean weighted by clarity) for orientation-field matching.
@@ -531,6 +541,11 @@ bool extract(const uint8_t* pixels, int width, int height, const Params& p, Temp
         stats->wavelength = lam;
         stats->foregroundPct = static_cast<int>(100.0 * std::accumulate(mask.d.begin(), mask.d.end(), 0) / mask.d.size());
         stats->rawMinutiae = static_cast<int>(raw.size());
+        double qs = 0;
+        long qn = 0;
+        for (size_t i = 0; i < qual.d.size(); ++i)
+            if (mask.d[i]) qs += qual.d[i], ++qn;
+        stats->clarity = static_cast<float>(qn ? qs / qn : 0);
     }
     return true;
 }

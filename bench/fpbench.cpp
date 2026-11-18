@@ -147,10 +147,10 @@ DbResult runDb(const DbSpec& spec, const fp::Params& prm, int threads, bool roun
             o << S[p.a].name << ',' << S[p.b].name << ',' << (p.genuine ? 'G' : 'I') << ',' << p.fvc << ','
               << p.score << '\n';
         std::ofstream q(fs::path(dumpDir) / (res.db + "_samples.csv"));
-        q << "sample,ok,minutiae,raw_minutiae,wavelength,fg_pct,extract_ms\n";
+        q << "sample,ok,minutiae,raw_minutiae,wavelength,fg_pct,extract_ms,clarity\n";
         for (const auto& s : S)
             q << s.name << ',' << s.ok << ',' << s.tpl.minutiae.size() << ',' << s.st.rawMinutiae << ','
-              << s.st.wavelength << ',' << s.st.foregroundPct << ',' << s.extractMs << '\n';
+              << s.st.wavelength << ',' << s.st.foregroundPct << ',' << s.extractMs << ',' << s.st.clarity << '\n';
     }
     return res;
 }
@@ -162,7 +162,7 @@ int main(int argc, char** argv) {
     fp::Params prm = fp::defaultParams();
     std::string tag = "run", dumpDir, resultsCsv = "experiments/results.csv";
     int threads = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
-    bool round3 = true;
+    bool round3 = true, profiles = true;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -185,6 +185,7 @@ int main(int argc, char** argv) {
         } else if (a == "--tag") tag = next();
         else if (a == "--threads") threads = std::stoi(next());
         else if (a == "--no-round") round3 = false;
+        else if (a == "--no-profile") profiles = false;
         else if (a == "--dump-scores") dumpDir = next();
         else if (a == "--results") resultsCsv = next();
         else { std::fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
@@ -207,7 +208,7 @@ int main(int argc, char** argv) {
     double sumEer = 0, sumF100 = 0, sumF1k = 0;
     const std::string stamp = nowStamp();
     for (const auto& d : dbs) {
-        DbResult r = runDb(d, prm, threads, round3, dumpDir);
+        DbResult r = runDb(d, profiles ? fp::paramsForType(prm, d.iType) : prm, threads, round3, dumpDir);
         std::printf("%-15s %7.3f %7.3f %7.3f %7.3f %7.3f | %7.3f %7.3f | %5.1f %5.2f %4d %7.1f %6.2f\n", r.db.c_str(),
                     100 * r.full.eer, 100 * r.full.fmr100, 100 * r.full.fmr1000, 100 * r.full.zeroFmr,
                     r.full.eerThreshold, 100 * r.fvc.eer, 100 * r.fvc.fmr100, r.avgMinutiae, r.avgLambda, r.fte,

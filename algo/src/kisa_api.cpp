@@ -36,7 +36,7 @@ int extractCommon(int iType, unsigned char* pImage, unsigned char* pOut, int* pi
             return 0;
         }
         fp::Template t;
-        if (!fp::extract(pImage, prof->width, prof->height, fp::defaultParams(), t)) {
+        if (!fp::extract(pImage, prof->width, prof->height, fp::paramsForType(fp::defaultParams(), iType), t)) {
             setError(piErrorCode, arErrorMessage, kExtractFailed, "feature extraction failed");
             return 0;
         }
@@ -80,7 +80,8 @@ KISADLL int KISA_Compare(unsigned char* pEnroll, unsigned char* pAttempt, double
             setError(piErrorCode, arErrorMessage, kBadTemplate, "invalid template");
             return 0;
         }
-        const fp::Params& prm = fp::defaultParams();
+        // sensor profile from the enrolled template's image size (both templates normally share it)
+        const fp::Params prm = fp::paramsForType(fp::defaultParams(), fp::typeForSize(a.width, a.height));
         auto pa = fp::prepare(a, prm), pb = fp::prepare(b, prm);
         double s = fp::match(*pa, *pb, prm);
         if (!std::isfinite(s)) s = 0.0;

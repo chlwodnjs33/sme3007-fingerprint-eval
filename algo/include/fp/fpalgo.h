@@ -52,6 +52,7 @@ struct Params {
     float borderMargin  = 1.3f;    // x wavelength, distance from mask border
     float traceLen      = 1.0f;    // x wavelength
     float filterDist    = 1.0f;    // x wavelength
+    float filterGap     = 0.0f;    // x wavelength: drop collinear facing ending pairs up to this distance (0 = off)
     int   maxMinutiae   = 120;
     float minCoherence  = 0.0f;    // drop minutiae whose local orientation coherence is lower
     float qualMin       = 0.3f;    // drop minutiae whose local ridge clarity is lower
@@ -95,6 +96,16 @@ struct Params {
     int   ofSource      = 0;       // 0: final (second-pass) orientation, 1: first-pass smoothed orientation
     float ofMinOverlap  = 0.25f;   // overlap blocks / smaller foreground below this are penalized
     int   alignJoint    = 1;
+    // elastic (thin-plate spline) re-scoring after the rigid alignment
+    int   tpsMode       = 0;       // 0 off, 1 replace, 2 max, 3 rigid grid (diagnostic), 4 average with rigid scores
+    int   tpsMinPairs   = 6;       // minimum correspondences to fit the TPS
+    float tpsLambda     = 0.1f;    // regularization relative to the mean kernel value
+    float tpsPairDist   = 8.0f;    // px, pairing tolerance after warping
+    int   tpsRdShift    = 1;       // ridge-correlation shift search radius after warping
+    int   houghPeaks    = 0;       // extra alignment hypotheses from Hough voting over all minutia pairs
+    float houghRotStep  = 10.0f;   // degrees
+    float houghTStep    = 16.0f;   // px
+    float houghMaxRot   = 60.0f;   // degrees
     int   symmetric     = 1;       // 1: average of A->B and B->A matching       // 1: pick the alignment by pairing + orientation score jointly
     // ridge-pattern correlation (enhanced image stored downsampled in the template)
     float rdW           = 0.15f;    // fusion weight, 0 = off
@@ -104,13 +115,20 @@ struct Params {
     int   scoreMode     = 0;       // 0 fused, 1 MCC local, 2 pairing, 3 orientation field, 4 ridge correlation
     // minutia direction: 0 = ridge trace only, 1 = orientation field + trace for the pi ambiguity
     int   dirFromField  = 1;
+    int   minuDirField  = 1;       // field used to snap minutia directions: 0 final (second pass), 1 first-pass smooth
+    int   mccValid      = 1;       // MCC cell validity: 0 convex hull + omega, 1 foreground blocks, 2 both
+    int   pairOverlapFg = 1;       // 1: pairing overlap counts use the other template's foreground blocks
 };
 
 const Params& defaultParams();
+// Sensor-specific profile: `base` with the overrides for iType applied. An override only replaces a value that
+// still equals the global default, so explicit experiment settings win.
+Params paramsForType(const Params& base, int iType);
+int typeForSize(int width, int height);  // iType of a sensor profile with this image size, 0 if none
 bool setParam(Params& p, const std::string& name, double value);   // for experiments
 std::string paramsToString(const Params& p, const Params& base);   // only changed values
 
-struct ExtractStats { float wavelength = 0; int foregroundPct = 0; int rawMinutiae = 0; };
+struct ExtractStats { float wavelength = 0; int foregroundPct = 0; int rawMinutiae = 0; float clarity = 0; };
 
 // Intermediate images for visual debugging (8-bit, width*height each).
 struct ExtractDebug {
