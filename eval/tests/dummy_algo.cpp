@@ -1,10 +1,12 @@
-// Deliberately (mis)behaving KISA fingerprint DLLs used to test the evaluator's error handling.
-// Build with exactly one of: DUMMY_OK, DUMMY_CRASH, DUMMY_HANG, DUMMY_EXIT, DUMMY_FAIL, DUMMY_BADSCORE,
+// 평가 프로그램의 오류 감지 기능을 시험하기 위해 일부러 잘못 동작하는 KISA 규격 지문인식 DLL.
+// 다음 중 하나를 정의해서 빌드한다: DUMMY_OK, DUMMY_CRASH, DUMMY_HANG, DUMMY_EXIT, DUMMY_FAIL, DUMMY_BADSCORE,
 // DUMMY_PRECISION, DUMMY_OVERFLOW, DUMMY_GUARD, DUMMY_OVERREAD.
 //
-// The "matcher" is a tiny but real one: the template is a 16x16 block-mean thumbnail of the image and the score is
-// the normalized correlation of two thumbnails mapped to [0,1]. Misbehaviour is triggered by a hash of the input,
-// so it is deterministic (the same images misbehave on every run, whatever the call order or process).
+// 매칭은 작지만 실제로 동작한다: 템플릿은 영상을 16x16 블록 평균으로 줄인 썸네일이고, 점수는 두 썸네일의
+// 정규화 상관계수를 [0,1]로 옮긴 값이다. 잘못된 동작은 입력의 해시값으로 정해지므로 결정적이다
+// (호출 순서나 프로세스가 달라도 언제나 같은 영상에서 같은 오류가 난다).
+//
+// KISA 규격이 C 함수(extern "C")를 요구하므로 이 파일은 C 스타일로 작성했다.
 #include <windows.h>
 
 #include <cmath>
@@ -50,9 +52,9 @@ int extract(int iType, unsigned char* img, unsigned char* out, int* size, int* c
     const uint32_t hv = hash(img, size_t(w) * h);
     (void)hv;
 #if defined(DUMMY_CRASH)
-    if (hv % 11 == 0) *reinterpret_cast<volatile int*>(nullptr) = 1;  // access violation
+    if (hv % 11 == 0) *reinterpret_cast<volatile int*>(nullptr) = 1;  // 메모리 접근 위반
 #elif defined(DUMMY_EXIT)
-    if (hv % 13 == 0) ExitProcess(77);
+    if (hv % 13 == 0) ExitProcess(77);  // 프로세스를 스스로 끝냄
 #elif defined(DUMMY_FAIL)
     if (hv % 9 == 0) {
         *code = 42;
@@ -73,9 +75,9 @@ int extract(int iType, unsigned char* img, unsigned char* out, int* size, int* c
         }
     *size = kTplSize;
 #if defined(DUMMY_OVERFLOW)
-    if (hv % 7 == 0) out[kTplSize + 10] = 0x55;  // writes past the reported size
+    if (hv % 7 == 0) out[kTplSize + 10] = 0x55;  // 알려 준 템플릿 크기 뒤에 쓴다
 #elif defined(DUMMY_GUARD)
-    if (hv % 17 == 0) out[1000000 + 3] = 0x55;  // writes past the 1,000,000-byte output buffer
+    if (hv % 17 == 0) out[1000000 + 3] = 0x55;  // 1,000,000바이트 출력 버퍼 밖에 쓴다
 #endif
     *code = 0;
     setMsg(msg, "OK");
@@ -112,18 +114,18 @@ KISADLL int KISA_Compare(unsigned char* pEnroll, unsigned char* pAttempt, double
     const uint32_t hv = hash(pEnroll, kTplSize) ^ (hash(pAttempt, kTplSize) * 31u);
     (void)hv;
 #if defined(DUMMY_HANG)
-    if (hv % 97 == 0) for (volatile int spin = 0;; ++spin) {}
+    if (hv % 97 == 0) for (volatile int spin = 0;; ++spin) {}  // 무한 루프 (응답 없음)
 #elif defined(DUMMY_BADSCORE)
-    if (hv % 23 == 0) score = 1.5;
+    if (hv % 23 == 0) score = 1.5;  // [0,1] 범위 밖 점수
 #elif defined(DUMMY_PRECISION)
-    if (hv % 19 == 0) score += 0.0004;
+    if (hv % 19 == 0) score += 0.0004;  // 소수 넷째 자리 점수
 #elif defined(DUMMY_OVERREAD)
     if (hv % 29 == 0) {
-        volatile unsigned char sink = pEnroll[kTplSize + 4096];  // reads past the end of the template
+        volatile unsigned char sink = pEnroll[kTplSize + 4096];  // 템플릿 끝을 넘어 읽는다
         (void)sink;
     }
 #elif defined(DUMMY_CRASH)
-    if (hv % 101 == 0) std::abort();
+    if (hv % 101 == 0) std::abort();  // 프로세스 비정상 종료
 #endif
     *pdScore = score;
     *piErrorCode = 0;

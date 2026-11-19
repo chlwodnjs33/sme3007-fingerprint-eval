@@ -1,71 +1,96 @@
-// Shared state of the GUI: inputs (algorithm, database, rules), the last evaluation and its metrics.
-// Pages read/modify it and react to its signals; no page talks to another page directly.
+// GUI 전체가 함께 쓰는 상태: 입력(알고리즘, DB, 규칙, 실행 설정)과 마지막 평가 결과.
+//
+// 화면(페이지)끼리는 서로 직접 부르지 않는다. 모두 AppState의 함수로 값을 바꾸고, AppState가 보내는
+// 시그널(setupChanged, planChanged ...)을 받아 자기 화면을 새로 그린다.
+//
+// [캡슐화] 값은 모두 private 멤버이고, 읽기는 const 접근 함수, 바꾸기는 set 함수로만 한다.
+// set 함수가 값 검사, 계획 다시 만들기, 시그널 보내기를 함께 처리하므로 화면이 이를 잊어버릴 수 없다.
 #pragma once
 #include <QObject>
 #include <QString>
 #include <memory>
 
-#include "eval/plan.h"
-#include "eval/report.h"
-#include "eval/runner.h"
+#include "QtConvert.h"
+#include "eval/Database.h"
+#include "eval/Plan.h"
+#include "eval/RunResult.h"
 
 class AppState : public QObject {
     Q_OBJECT
 public:
+    // 알고리즘 DLL 검사 결과
+    struct DllStatus {
+        QString path;
+        int bits = 0;
+        bool ok = false;
+        QString message;  // 화면에 보여 줄 검사 결과
+    };
+    // 저장 폴더들 (리포트 폴더가 비어 있으면 <평가 결과 폴더>/report)
+    struct Folders {
+        QString templates, output, reports;
+    };
+    // 부분 평가 (실행 순서로 first..last번째 비교만, 1부터)
+    struct Partial {
+        bool enabled = false;
+        size_t first = 1, last = 0;  // last = 0 이면 끝까지
+    };
+    struct RunSettings {
+        int workers = 4;
+        int extractTimeoutMs = 15000, compareTimeoutMs = 5000;
+        fpe::ScorePolicy scorePolicy = fpe::ScorePolicy::RejectExtraDecimals;
+        bool saveTemplates = true;
+    };
+    // 마지막 평가 결과와 그 평가에 쓴 DB·계획
+    struct Result {
+        std::shared_ptr<const fpe::Database> db;
+        std::shared_ptr<const fpe::Plan> plan;
+        std::shared_ptr<fpe::RunResult> run;
+        bool valid() const { return db && plan && run; }
+    };
+
     explicit AppState(QObject* parent = nullptr);
 
-    // ---- setup
-    QString dllPath;
-    int dllBits = 0;
-    bool dllOk = false;
-    QString dllInfo;  // human-readable validation result
+    // ---- 1. 시험 설정
+    const DllStatus& dll() const { return m_dll; }
+    void setDll(const QString& path);
+    const QString& databasePath() const { return m_databasePath; }
+    fpe::NamingScheme namingScheme() const { return m_namingScheme; }
+    std::shared_ptr<const fpe::Database> database() const { return m_database; }  // 아직 없으면 nullptr
+    const QString& databaseInfo() const { return m_databaseInfo; }
+    void setDatabase(const QString& path, fpe::NamingScheme scheme);
+    int iType() const { return m_iType; }
+    void setIType(int iType);
+    const Folders& folders() const { return m_folders; }
+    void setFolders(const Folders& folders) { m_folders = folders; }
 
-    QString dbPath;
-    fpe::NamingScheme scheme = fpe::NamingScheme::Auto;
-    std::shared_ptr<fpe::Database> db;  // null until a folder was scanned successfully
-    QString dbInfo;
-    int iType = 1;
+    // ---- 2. 시험 규칙과 계획
+    const fpe::PlanRules& rules() const { return m_rules; }
+    void setRules(const fpe::PlanRules& rules);  // 규칙으로 계획을 다시 만든다
+    void useRulePlan();                          // 파일 계획 대신 규칙 계획으로 되돌린다
+    void loadPlanFile(const QString& file);      // 저장한 계획/비교쌍 파일. 실패하면 fpe::EvalError
+    const QString& planFile() const { return m_planFile; }  // 파일에서 불러온 계획이면 그 경로
+    std::shared_ptr<const fpe::Plan> fullPlan() const { return m_fullPlan; }  // 규칙/파일로 만든 전체 계획
+    std::shared_ptr<const fpe::Plan> plan() const { return m_plan; }          // 실제로 실행할 계획 (부분 평가 적용)
+    const Partial& partial() const { return m_partial; }
+    void setPartial(const Partial& partial);
 
-    QString templateDir, outputDir, reportDir;  // reportDir empty = <run>/report
-
-    // ---- plan
-    fpe::PlanRules rules;
-    std::shared_ptr<fpe::Plan> basePlan;  // generated or loaded
-    std::shared_ptr<fpe::Plan> plan;      // what will run: basePlan, or a slice of it (partial evaluation)
-    QString planFile;  // non-empty when the plan was loaded from a file (reproduction / partial evaluation)
-    bool partial = false;
-    size_t partialFirst = 1, partialLast = 0;  // 1-based, inclusive, execution order
-    size_t duplicateImages = 0;               // images whose content equals an earlier image
-
-    // ---- run settings
-    int workers = 4;
-    int extractTimeoutMs = 15000, compareTimeoutMs = 5000;
-    fpe::ScorePolicy scorePolicy = fpe::ScorePolicy::RejectExtraDecimals;
-    bool saveTemplates = true;
-
-    // ---- last evaluation (copies of the inputs it ran with)
-    std::shared_ptr<const fpe::Database> resultDb;
-    std::shared_ptr<const fpe::Plan> resultPlan;
-    std::shared_ptr<fpe::RunResult> result;
-    fpe::MetricOptions metricOptions;
-    fpe::Metrics metrics;
-    bool running = false;
-
+    // ---- 3. 실행
+    const RunSettings& runSettings() const { return m_runSettings; }
+    void setRunSettings(const RunSettings& settings) { m_runSettings = settings; }
     fpe::RunConfig makeRunConfig() const;
     bool readyToRun(QString* why) const;
+    bool isRunning() const { return m_running; }
+    void setRunning(bool running);
 
-    void setDll(const QString& path);
-    void setDatabase(const QString& path, fpe::NamingScheme scheme);
-    void setIType(int t);
-    void regeneratePlan();                 // from rules (clears planFile)
-    bool loadPlanFile(const QString& file, QString* error);
-    void setPartial(bool on, size_t first, size_t last);
-    bool loadRunFolder(const QString& dir, QString* error);  // previous evaluation -> result
-    void setResult(std::shared_ptr<fpe::RunResult> r, std::shared_ptr<const fpe::Database> db,
-                   std::shared_ptr<const fpe::Plan> plan);
-    void setMetricOptions(const fpe::MetricOptions& o);
-    void setRunning(bool r);
+    // ---- 4. 결과
+    const Result& result() const { return m_result; }
+    void setResult(const Result& result);
+    void loadRunFolder(const QString& dir);  // 지난 평가 불러오기. 실패하면 fpe::EvalError
+    const fpe::MetricOptions& metricOptions() const { return m_metricOptions; }
+    void setMetricOptions(const fpe::MetricOptions& options);  // 지표를 다시 계산한다
+    const fpe::Metrics& metrics() const { return m_metrics; }
 
+    // ---- 설정 저장 (다음 실행 때 마지막 경로를 기억)
     void loadSettings();
     void saveSettings() const;
 
@@ -75,10 +100,28 @@ signals:
     void resultChanged();
     void metricsChanged();
     void runningChanged(bool running);
-};
 
-// UTF-8 bridges between the core (std::string) and Qt (QString)
-inline QString qs(const std::string& s) { return QString::fromUtf8(s.data(), static_cast<int>(s.size())); }
-inline std::string us(const QString& s) { return s.toUtf8().toStdString(); }
-inline fpe::fs::path qpath(const QString& s) { return fpe::toPath(us(s)); }
-inline QString pathq(const fpe::fs::path& p) { return qs(fpe::toUtf8(p)); }
+private:
+    void applyPartial();  // m_fullPlan 에 부분 평가를 적용해 m_plan 을 만든다
+    void guessIType(const fpe::Database& db);
+
+    DllStatus m_dll;
+    QString m_databasePath;
+    fpe::NamingScheme m_namingScheme = fpe::NamingScheme::Auto;
+    std::shared_ptr<fpe::Database> m_database;
+    QString m_databaseInfo;
+    int m_iType = 1;
+    Folders m_folders;
+
+    fpe::PlanRules m_rules;
+    QString m_planFile;
+    std::shared_ptr<const fpe::Plan> m_fullPlan, m_plan;
+    Partial m_partial;
+
+    RunSettings m_runSettings;
+    bool m_running = false;
+
+    Result m_result;
+    fpe::MetricOptions m_metricOptions;
+    fpe::Metrics m_metrics;
+};

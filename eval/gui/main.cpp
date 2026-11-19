@@ -1,4 +1,8 @@
-// FpEval: fingerprint algorithm evaluation program (Qt 6 GUI).
+// FpEval: 지문인식 알고리즘 성능 평가 프로그램 (Qt 6 GUI)
+//
+//   FpEval.exe                         일반 실행
+//   FpEval.exe --capture <폴더> [--dll <dll>] [--db <폴더>] [--itype <n>] [--autorun]
+//                                      화면을 자동으로 캡처 (발표 자료, 동작 확인용)
 #include <QApplication>
 #include <QFont>
 #include <QStyleFactory>
@@ -6,7 +10,8 @@
 #include "MainWindow.h"
 
 namespace {
-const char* kStyle = R"(
+// 화면 모양 (Qt 스타일시트: CSS와 비슷한 문법)
+const char* kStyleSheet = R"(
 QWidget { color: #1d2330; }
 QMainWindow, #pages { background: #f3f5f9; }
 #sidebar { background: #16233d; }
@@ -40,30 +45,33 @@ QTabWidget::pane { border: 1px solid #dde3ec; background: white; border-radius: 
 QTabBar::tab { padding: 7px 16px; }
 QTabBar::tab:selected { font-weight: 600; color: #1f4fa8; }
 )";
+
+// 명령줄에서 "--이름 값" 의 값을 찾는다
+QString argumentValue(const QStringList& args, const char* name) {
+    const int i = static_cast<int>(args.indexOf(name));
+    return i > 0 && i + 1 < args.size() ? args[i + 1] : QString();
 }
+}  // namespace
 
 int main(int argc, char** argv) {
     QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QApplication app(argc, argv);
+    const QStringList args = app.arguments();
+    const bool capture = args.contains("--capture");
     QApplication::setOrganizationName("SME3007");
-    // capture/automation runs keep their own settings so they never overwrite the user's last paths
-    QApplication::setApplicationName(QCoreApplication::arguments().contains("--capture") ? "FpEvalCapture" : "FpEval");
+    // 자동 캡처는 설정을 따로 저장해 사용자의 마지막 경로를 덮어쓰지 않는다
+    QApplication::setApplicationName(capture ? "FpEvalCapture" : "FpEval");
     QApplication::setApplicationVersion("1.0.0");
     QApplication::setStyle(QStyleFactory::create("Fusion"));
-    QFont f("Malgun Gothic", 9);
-    QApplication::setFont(f);
-    app.setStyleSheet(kStyle);
-    MainWindow w;
-    w.show();
-    // FpEval --capture <dir> [--dll <dll>] [--db <folder>] [--itype <n>] [--autorun]
-    const QStringList args = app.arguments();
-    if (const int i = static_cast<int>(args.indexOf("--capture")); i > 0 && i + 1 < args.size()) {
-        auto value = [&](const char* key) {
-            const int k = static_cast<int>(args.indexOf(key));
-            return k > 0 && k + 1 < args.size() ? args[k + 1] : QString();
-        };
-        w.resize(1280, 820);
-        w.captureScreens(args[i + 1], value("--dll"), value("--db"), value("--itype").toInt(), args.contains("--autorun"));
+    QApplication::setFont(QFont("Malgun Gothic", 9));
+    app.setStyleSheet(kStyleSheet);
+
+    MainWindow window;
+    window.show();
+    if (capture) {
+        window.resize(1280, 820);
+        window.captureScreens(argumentValue(args, "--capture"), argumentValue(args, "--dll"), argumentValue(args, "--db"),
+                              argumentValue(args, "--itype").toInt(), args.contains("--autorun"));
     }
     return app.exec();
 }

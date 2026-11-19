@@ -4,226 +4,226 @@
 #include <QFile>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QStringList>
+#include <algorithm>
 #include <thread>
 
+#include "eval/AlgoWorker.h"
+#include "eval/DllFile.h"
+#include "eval/Errors.h"
+#include "eval/Image.h"
+#include "eval/PlanFile.h"
+#include "eval/PlanGenerator.h"
+#include "eval/RunFolder.h"
+#include "eval/Sha256.h"
+
 AppState::AppState(QObject* parent) : QObject(parent) {
-    workers = static_cast<int>(std::max(1u, std::min(16u, std::thread::hardware_concurrency())));
-    rules = fpe::presetRules(fpe::PlanPreset::FvcProtocol);
+    m_runSettings.workers = static_cast<int>(std::max(1u, std::min(16u, std::thread::hardware_concurrency())));
+    m_rules = fpe::PlanRules::preset(fpe::PlanRules::Preset::FvcProtocol);
 }
 
+// ================================================================== 1. 시험 설정
+void AppState::setDll(const QString& path) {
+    m_dll = DllStatus{};
+    m_dll.path = path;
+    if (!path.isEmpty()) {
+        try {
+            const fpe::DllFile dll(qpath(path));
+            m_dll.bits = dll.pointerBits();
+            QStringList missing;
+            for (const std::string& f : dll.missingKisaFunctions()) missing << qs(f);
+            QString hostProblem;
+            try {
+                fpe::AlgoWorker::findHostExecutable(m_dll.bits);
+            } catch (const fpe::AlgorithmError& e) {
+                hostProblem = qs(e.what());
+            }
+            if (!missing.isEmpty()) {
+                m_dll.message = tr("%1-bit DLL, 필수 함수 없음: %2").arg(m_dll.bits).arg(missing.join(", "));
+            } else if (!hostProblem.isEmpty()) {
+                m_dll.message = tr("%1-bit DLL, 실행 호스트 없음: %2").arg(m_dll.bits).arg(hostProblem);
+            } else {
+                m_dll.ok = true;
+                m_dll.message = tr("%1-bit DLL · KISA_Enroll / KISA_Attempt / KISA_Compare 확인 · SHA-256 %2…")
+                                    .arg(m_dll.bits)
+                                    .arg(qs(fpe::Sha256::ofFile(qpath(path))).left(16));
+            }
+        } catch (const fpe::AlgorithmError& e) {  // PE 파일이 아님
+            m_dll.message = tr("사용할 수 없는 파일: %1").arg(qs(e.what()));
+        }
+    }
+    emit setupChanged();
+}
+
+void AppState::setDatabase(const QString& path, fpe::NamingScheme scheme) {
+    m_databasePath = path;
+    m_namingScheme = scheme;
+    m_database.reset();
+    m_databaseInfo.clear();
+    if (!path.isEmpty()) {
+        auto db = std::make_shared<fpe::Database>();
+        try {
+            db->scan(qpath(path), scheme);
+            // 이름만 다르고 내용이 같은 영상은 서로 비교하지 않도록 해시를 계산한다
+            const size_t duplicates = db->computeContentHashes();
+            m_databaseInfo = qs(db->summary()) + tr(" · 파일명 규칙: ") + qs(db->schemeName());
+            if (duplicates) m_databaseInfo += tr(" · 내용이 같은 영상 %1장 (서로 비교하지 않음)").arg(duplicates);
+            guessIType(*db);
+            m_database = db;
+        } catch (const fpe::EvalError& e) {
+            m_databaseInfo = qs(e.what());
+        }
+    }
+    emit setupChanged();
+    useRulePlan();
+}
+
+// 첫 영상의 크기로 센서(iType)를 짐작한다
+void AppState::guessIType(const fpe::Database& db) {
+    const fpe::Sample& first = db.samples().front();
+    if (fpe::toLower(fpe::toUtf8(first.path.extension())) == ".raw") {
+        std::error_code ec;
+        const auto size = fpe::fs::file_size(first.path, ec);
+        for (const fpe::SensorProfile& sensor : fpe::SensorProfile::all())
+            if (!ec && size == static_cast<uintmax_t>(sensor.width) * sensor.height) m_iType = sensor.iType;
+        return;
+    }
+    try {
+        const fpe::GrayImage image = fpe::loadImage(first.path);
+        if (const fpe::SensorProfile* sensor = fpe::SensorProfile::findBySize(image.width, image.height)) m_iType = sensor->iType;
+    } catch (const fpe::ImageError&) {
+        // 읽을 수 없으면 짐작하지 않는다 (사전 점검에서 알려 준다)
+    }
+}
+
+void AppState::setIType(int iType) {
+    m_iType = iType;
+    emit setupChanged();
+}
+
+// ================================================================== 2. 시험 규칙과 계획
+void AppState::setRules(const fpe::PlanRules& rules) {
+    m_rules = rules;
+    useRulePlan();
+}
+
+void AppState::useRulePlan() {
+    m_planFile.clear();
+    if (m_database) m_fullPlan = std::make_shared<const fpe::Plan>(fpe::PlanGenerator(*m_database, m_rules).generate());
+    else m_fullPlan.reset();
+    applyPartial();
+    emit planChanged();
+}
+
+void AppState::loadPlanFile(const QString& file) {
+    if (!m_database) throw fpe::EvalError(us(tr("먼저 테스트 DB를 선택하세요.")));
+    m_fullPlan = std::make_shared<const fpe::Plan>(fpe::PlanFile::load(*m_database, qpath(file)));  // 실패하면 여기서 예외
+    m_planFile = file;
+    applyPartial();
+    emit planChanged();
+}
+
+void AppState::setPartial(const Partial& partial) {
+    m_partial = partial;
+    applyPartial();
+    emit planChanged();
+}
+
+void AppState::applyPartial() {
+    if (!m_fullPlan || !m_database || !m_partial.enabled) {
+        m_plan = m_fullPlan;
+        return;
+    }
+    const size_t last = m_partial.last ? m_partial.last : m_fullPlan->comparisons.size();
+    m_plan = std::make_shared<const fpe::Plan>(m_fullPlan->slice(m_partial.first, last, m_database->samples().size()));
+}
+
+// ================================================================== 3. 실행
 fpe::RunConfig AppState::makeRunConfig() const {
     fpe::RunConfig c;
-    c.dll = qpath(dllPath);
-    c.iType = iType;
-    if (const fpe::SensorProfile* sp = fpe::findSensor(iType)) c.imageWidth = sp->width, c.imageHeight = sp->height;
-    c.workers = workers;
-    c.extractTimeoutMs = extractTimeoutMs;
-    c.compareTimeoutMs = compareTimeoutMs;
-    c.scorePolicy = scorePolicy;
-    c.metricOptions = metricOptions;
-    c.outputDir = qpath(outputDir);
-    c.templateDir = qpath(templateDir);
-    c.saveTemplates = saveTemplates;
+    c.dll = qpath(m_dll.path);
+    c.iType = m_iType;
+    if (const fpe::SensorProfile* sensor = fpe::SensorProfile::find(m_iType)) c.imageWidth = sensor->width, c.imageHeight = sensor->height;
+    c.workers = m_runSettings.workers;
+    c.extractTimeoutMs = m_runSettings.extractTimeoutMs;
+    c.compareTimeoutMs = m_runSettings.compareTimeoutMs;
+    c.scorePolicy = m_runSettings.scorePolicy;
+    c.metricOptions = m_metricOptions;
+    c.outputDir = qpath(m_folders.output);
+    c.templateDir = qpath(m_folders.templates);
+    c.saveTemplates = m_runSettings.saveTemplates;
     return c;
 }
 
 bool AppState::readyToRun(QString* why) const {
-    auto no = [&](const QString& m) {
-        if (why) *why = m;
+    auto notReady = [&](const QString& reason) {
+        if (why) *why = reason;
         return false;
     };
-    if (!dllOk) return no(tr("평가할 알고리즘 DLL을 선택하세요."));
-    if (!db) return no(tr("테스트 DB 폴더를 선택하세요."));
-    if (!plan || plan->comparisons.empty()) return no(tr("시험 계획에 비교 쌍이 없습니다."));
-    if (outputDir.isEmpty()) return no(tr("평가 결과 저장 폴더를 선택하세요."));
+    if (!m_dll.ok) return notReady(tr("평가할 알고리즘 DLL을 선택하세요."));
+    if (!m_database) return notReady(tr("테스트 DB 폴더를 선택하세요."));
+    if (!m_plan || m_plan->comparisons.empty()) return notReady(tr("시험 계획에 비교 쌍이 없습니다."));
+    if (m_folders.output.isEmpty()) return notReady(tr("평가 결과 저장 폴더를 선택하세요."));
     return true;
 }
 
-void AppState::setDll(const QString& path) {
-    dllPath = path;
-    dllOk = false;
-    dllBits = 0;
-    if (path.isEmpty()) {
-        dllInfo.clear();
-    } else {
-        std::string err;
-        dllBits = fpe::dllPointerBits(qpath(path), &err);
-        if (!dllBits) {
-            dllInfo = tr("사용할 수 없는 파일: %1").arg(qs(err));
-        } else {
-            QStringList missing;
-            const auto ex = fpe::dllExports(qpath(path));
-            for (const char* f : {"KISA_Enroll", "KISA_Attempt", "KISA_Compare"}) {
-                bool found = false;
-                for (const auto& e : ex)
-                    if (e == f || e.rfind(std::string("_") + f + "@", 0) == 0 || e.rfind(std::string(f) + "@", 0) == 0) found = true;
-                if (!found) missing << f;
-            }
-            std::string hostErr;
-            const bool host = !fpe::findHostExecutable(dllBits, &hostErr).empty();
-            if (!missing.isEmpty()) dllInfo = tr("%1-bit DLL, 필수 함수 없음: %2").arg(dllBits).arg(missing.join(", "));
-            else if (!host) dllInfo = tr("%1-bit DLL, 실행 호스트 없음: %2").arg(dllBits).arg(qs(hostErr));
-            else {
-                dllOk = true;
-                dllInfo = tr("%1-bit DLL · KISA_Enroll / KISA_Attempt / KISA_Compare 확인 · SHA-256 %2…")
-                              .arg(dllBits)
-                              .arg(qs(fpe::sha256File(qpath(path))).left(16));
-            }
-        }
-    }
-    emit setupChanged();
+void AppState::setRunning(bool running) {
+    m_running = running;
+    emit runningChanged(running);
 }
 
-void AppState::setDatabase(const QString& path, fpe::NamingScheme s) {
-    dbPath = path;
-    scheme = s;
-    db.reset();
-    duplicateImages = 0;
-    if (!path.isEmpty()) {
-        auto d = std::make_shared<fpe::Database>();
-        std::string err;
-        if (d->scan(qpath(path), s, &err)) {
-            db = d;
-            duplicateImages = d->computeContentHashes();  // identical images under different names are never paired
-            dbInfo = qs(d->summary()) + tr(" · 파일명 규칙: ") + qs(d->schemeName());
-            if (duplicateImages) dbInfo += tr(" · 내용이 같은 영상 %1장 (서로 비교하지 않음)").arg(duplicateImages);
-            // guess the sensor (iType) from the first image
-            const auto& first = d->samples().front();
-            fpe::GrayImage img;
-            std::string e;
-            const std::string ext = fpe::toLower(fpe::toUtf8(first.path.extension()));
-            if (ext == ".raw") {
-                std::error_code ec;
-                const auto size = fpe::fs::file_size(first.path, ec);
-                for (const auto& sp : fpe::sensorProfiles())
-                    if (!ec && size == static_cast<uintmax_t>(sp.width) * sp.height) iType = sp.iType;
-            } else if (fpe::loadImage(first.path, img, &e)) {
-                for (const auto& sp : fpe::sensorProfiles())
-                    if (sp.width == img.width && sp.height == img.height) iType = sp.iType;
-            }
-        } else {
-            dbInfo = qs(err);
-        }
-    } else {
-        dbInfo.clear();
-    }
-    emit setupChanged();
-    regeneratePlan();
-}
-
-void AppState::setIType(int t) {
-    iType = t;
-    emit setupChanged();
-}
-
-namespace {
-std::shared_ptr<fpe::Plan> applyPartial(const std::shared_ptr<fpe::Plan>& base, const fpe::Database* db, bool on, size_t first,
-                                        size_t last) {
-    if (!base || !db || !on) return base;
-    return std::make_shared<fpe::Plan>(fpe::slicePlan(*base, db->samples().size(), first, last ? last : base->comparisons.size()));
-}
-}  // namespace
-
-void AppState::regeneratePlan() {
-    planFile.clear();
-    if (db) basePlan = std::make_shared<fpe::Plan>(fpe::generatePlan(*db, rules));
-    else basePlan.reset();
-    plan = applyPartial(basePlan, db.get(), partial, partialFirst, partialLast);
-    emit planChanged();
-}
-
-void AppState::setPartial(bool on, size_t first, size_t last) {
-    partial = on;
-    partialFirst = first;
-    partialLast = last;
-    plan = applyPartial(basePlan, db.get(), partial, partialFirst, partialLast);
-    emit planChanged();
-}
-
-bool AppState::loadRunFolder(const QString& dir, QString* error) {
-    auto d = std::make_shared<fpe::Database>();
-    auto p = std::make_shared<fpe::Plan>();
-    auto r = std::make_shared<fpe::RunResult>();
-    std::string err;
-    if (!fpe::loadRun(qpath(dir), *d, *p, *r, &err)) {
-        if (error) *error = qs(err);
-        return false;
-    }
-    metricOptions = r->config.metricOptions;
-    setResult(r, d, p);
-    return true;
-}
-
-bool AppState::loadPlanFile(const QString& file, QString* error) {
-    if (!db) {
-        if (error) *error = tr("먼저 테스트 DB를 선택하세요.");
-        return false;
-    }
-    auto p = std::make_shared<fpe::Plan>();
-    std::string err;
-    if (!fpe::loadPlan(*db, qpath(file), *p, &err)) {
-        if (error) *error = qs(err);
-        return false;
-    }
-    basePlan = p;
-    planFile = file;
-    plan = applyPartial(basePlan, db.get(), partial, partialFirst, partialLast);
-    emit planChanged();
-    return true;
-}
-
-void AppState::setResult(std::shared_ptr<fpe::RunResult> r, std::shared_ptr<const fpe::Database> d,
-                         std::shared_ptr<const fpe::Plan> p) {
-    result = std::move(r);
-    resultDb = std::move(d);
-    resultPlan = std::move(p);
-    if (result && resultPlan) metrics = result->metrics(*resultPlan);
+// ================================================================== 4. 결과
+void AppState::setResult(const Result& result) {
+    m_result = result;
+    if (m_result.valid()) m_metrics = m_result.run->metrics(*m_result.plan);
     emit resultChanged();
     emit metricsChanged();
 }
 
-void AppState::setMetricOptions(const fpe::MetricOptions& o) {
-    metricOptions = o;
-    if (result && resultPlan) {
-        result->config.metricOptions = o;
-        metrics = result->metrics(*resultPlan);
-        emit metricsChanged();
-    }
+void AppState::loadRunFolder(const QString& dir) {
+    const fpe::LoadedRun loaded = fpe::RunFolder::load(qpath(dir));  // 실패하면 예외가 화면까지 전달된다
+    m_metricOptions = loaded.result->config.metricOptions;
+    setResult({loaded.db, loaded.plan, loaded.result});
 }
 
-void AppState::setRunning(bool r) {
-    running = r;
-    emit runningChanged(r);
+void AppState::setMetricOptions(const fpe::MetricOptions& options) {
+    m_metricOptions = options;
+    if (!m_result.valid()) return;
+    m_result.run->config.metricOptions = options;  // 리포트의 "적용 수식"에도 반영
+    m_metrics = m_result.run->metrics(*m_result.plan);
+    emit metricsChanged();
 }
 
+// ================================================================== 설정 저장
 void AppState::loadSettings() {
     QSettings s;
-    const QString docs = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/FpEval";
-    outputDir = s.value("outputDir", docs + "/results").toString();
-    templateDir = s.value("templateDir", docs + "/templates").toString();
-    reportDir = s.value("reportDir").toString();
-    workers = s.value("workers", workers).toInt();
-    extractTimeoutMs = s.value("extractTimeoutMs", extractTimeoutMs).toInt();
-    compareTimeoutMs = s.value("compareTimeoutMs", compareTimeoutMs).toInt();
-    scorePolicy = static_cast<fpe::ScorePolicy>(s.value("scorePolicy", static_cast<int>(scorePolicy)).toInt());
+    const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/FpEval";
+    m_folders.output = s.value("outputDir", documents + "/results").toString();
+    m_folders.templates = s.value("templateDir", documents + "/templates").toString();
+    m_folders.reports = s.value("reportDir").toString();
+    m_runSettings.workers = s.value("workers", m_runSettings.workers).toInt();
+    m_runSettings.extractTimeoutMs = s.value("extractTimeoutMs", m_runSettings.extractTimeoutMs).toInt();
+    m_runSettings.compareTimeoutMs = s.value("compareTimeoutMs", m_runSettings.compareTimeoutMs).toInt();
+    m_runSettings.scorePolicy = static_cast<fpe::ScorePolicy>(s.value("scorePolicy", static_cast<int>(m_runSettings.scorePolicy)).toInt());
     const QString dll = s.value("dllPath").toString();
-    const QString dbp = s.value("dbPath").toString();
+    const QString database = s.value("dbPath").toString();
     if (!dll.isEmpty() && QFile::exists(dll)) setDll(dll);
-    if (!dbp.isEmpty() && QDir(dbp).exists()) setDatabase(dbp, static_cast<fpe::NamingScheme>(s.value("scheme", 0).toInt()));
+    if (!database.isEmpty() && QDir(database).exists())
+        setDatabase(database, static_cast<fpe::NamingScheme>(s.value("scheme", 0).toInt()));
     if (s.contains("iType")) setIType(s.value("iType").toInt());
 }
 
 void AppState::saveSettings() const {
     QSettings s;
-    s.setValue("outputDir", outputDir);
-    s.setValue("templateDir", templateDir);
-    s.setValue("reportDir", reportDir);
-    s.setValue("workers", workers);
-    s.setValue("extractTimeoutMs", extractTimeoutMs);
-    s.setValue("compareTimeoutMs", compareTimeoutMs);
-    s.setValue("scorePolicy", static_cast<int>(scorePolicy));
-    s.setValue("dllPath", dllPath);
-    s.setValue("dbPath", dbPath);
-    s.setValue("scheme", static_cast<int>(scheme));
-    s.setValue("iType", iType);
+    s.setValue("outputDir", m_folders.output);
+    s.setValue("templateDir", m_folders.templates);
+    s.setValue("reportDir", m_folders.reports);
+    s.setValue("workers", m_runSettings.workers);
+    s.setValue("extractTimeoutMs", m_runSettings.extractTimeoutMs);
+    s.setValue("compareTimeoutMs", m_runSettings.compareTimeoutMs);
+    s.setValue("scorePolicy", static_cast<int>(m_runSettings.scorePolicy));
+    s.setValue("dllPath", m_dll.path);
+    s.setValue("dbPath", m_databasePath);
+    s.setValue("scheme", static_cast<int>(m_namingScheme));
+    s.setValue("iType", m_iType);
 }

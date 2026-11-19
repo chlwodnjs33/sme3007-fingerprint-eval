@@ -1,4 +1,4 @@
-// Main window: step navigation (설정 → 규칙 → 실행 → 결과 → 리포트) and the shared AppState.
+// 메인 창: 왼쪽 단계 목록(설정 → 규칙 → 실행 → 결과 → 리포트)과 페이지들, 공유 상태(AppState).
 #pragma once
 #include <QListWidget>
 #include <QMainWindow>
@@ -12,19 +12,20 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     MainWindow();
-    // Automation: select inputs, save a PNG of every page (optionally after running the evaluation), then quit.
+    // 자동 화면 캡처: 입력을 고르고 각 페이지를 PNG로 저장한다 (autorun이면 평가까지 실행). 끝나면 종료.
     void captureScreens(const QString& dir, const QString& dll, const QString& db, int iType, bool autorun);
 
 protected:
-    void closeEvent(QCloseEvent* e) override;
+    void closeEvent(QCloseEvent* event) override;  // 평가 중이면 종료를 확인한다
 
 private:
+    QWidget* buildSidebar();
     void buildMenu();
     void updateStatus();
     void showAbout();
 
-    AppState* st_;
-    QListWidget* nav_;
-    QStackedWidget* pages_;
-    RunPage* run_;
+    AppState* m_state;
+    QListWidget* m_navigation;
+    QStackedWidget* m_pages;
+    RunPage* m_runPage;
 };

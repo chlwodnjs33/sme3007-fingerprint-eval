@@ -1,4 +1,4 @@
-// Step 2: test plan rules (enrollment / genuine / impostor), seed, save/load (reproduction, partial evaluation).
+// 2단계 화면: 시험 규칙(등록 / 본인 비교 / 타인 비교), seed, 계획 저장·불러오기(재현, 부분 평가), 계획 미리보기.
 #pragma once
 #include <QCheckBox>
 #include <QComboBox>
@@ -19,24 +19,27 @@ public:
 
 private:
     void applyPreset(int index);
-    void rulesFromControls();
-    void controlsFromRules();
+    void rulesFromControls();  // 화면 값 → 규칙
+    void controlsFromRules();  // 규칙 → 화면 값
+    void applyPartial();
+    void savePlan();
+    void loadPlan();
     void refreshPlan();
     void updateEnabled();
 
-    AppState* st_;
-    bool updating_ = false;
-    QComboBox* preset_;
-    QComboBox *enroll_, *genuine_, *impostor_;
-    QLineEdit* enrollIdx_;
-    QSpinBox *enrollK_, *genuineK_, *impostorIdx_, *impostorK_;
-    QCheckBox *symmetric_, *shuffle_;
-    QLineEdit* seed_;
-    QPushButton *newSeed_, *save_, *load_, *useRules_;
-    QCheckBox* partial_;
-    QSpinBox *partialFirst_, *partialLast_;
-    QLabel* partialInfo_;
-    StatusLabel* source_;
-    QLabel* summary_;
-    QTableWidget* preview_;
+    AppState* m_state;
+    bool m_updating = false;  // controlsFromRules 중에는 rulesFromControls를 막는다
+    QComboBox* m_preset;
+    QComboBox *m_enroll, *m_genuine, *m_impostor;
+    QLineEdit* m_enrollIndices;
+    QSpinBox *m_enrollK, *m_genuineK, *m_impostorIndex, *m_impostorK;
+    QCheckBox *m_symmetric, *m_shuffle;
+    QLineEdit* m_seed;
+    QPushButton *m_newSeed, *m_save, *m_load, *m_useRules;
+    QCheckBox* m_partial;
+    QSpinBox *m_partialFirst, *m_partialLast;
+    QLabel* m_partialInfo;
+    StatusLabel* m_source;
+    QLabel* m_summary;
+    QTableWidget* m_preview;
 };

@@ -1,81 +1,52 @@
-// Step 3: run settings, preflight, start / force stop, live progress and event log.
+// 3단계 화면: 실행 설정, 사전 점검, 시작 / 강제 종료, 진행 상황, 이벤트 로그, 오류 건 재수행.
 #pragma once
 #include <QCheckBox>
 #include <QComboBox>
-#include <QElapsedTimer>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSpinBox>
-#include <QThread>
 #include <QWidget>
-#include <memory>
+#include <utility>
+#include <vector>
 
 #include "AppState.h"
+#include "EvaluationThread.h"
 #include "Widgets.h"
-
-Q_DECLARE_METATYPE(fpe::Progress)
-
-// Runs one evaluation in a background thread. Progress/log callbacks become queued signals.
-class EvaluationThread : public QThread {
-    Q_OBJECT
-public:
-    EvaluationThread(std::shared_ptr<const fpe::Database> db, std::shared_ptr<const fpe::Plan> plan, fpe::RunConfig cfg,
-                     QObject* parent = nullptr);
-    void requestStop() { eval_.cancel(); }
-    void setRetry(std::shared_ptr<const fpe::RunResult> previous, std::vector<fpe::CallStatus> statuses) {
-        eval_.setRetry(std::move(previous), std::move(statuses));
-    }
-    std::shared_ptr<fpe::RunResult> result() const { return result_; }
-    std::shared_ptr<const fpe::Database> database() const { return db_; }
-    std::shared_ptr<const fpe::Plan> plan() const { return plan_; }
-
-signals:
-    void progressed(const fpe::Progress& p);
-    void logged(int level, const QString& text);
-
-protected:
-    void run() override;
-
-private:
-    std::shared_ptr<const fpe::Database> db_;
-    std::shared_ptr<const fpe::Plan> plan_;
-    fpe::Evaluation eval_;
-    std::shared_ptr<fpe::RunResult> result_;
-};
 
 class RunPage : public QWidget {
     Q_OBJECT
 public:
     explicit RunPage(AppState* state, QWidget* parent = nullptr);
-    bool isRunning() const { return thread_ != nullptr; }
+    bool isRunning() const { return m_thread != nullptr; }
     void stop();
-    void startUnattended() { start(false); }  // no dialogs (automation / screenshots)
+    void startUnattended() { start(false); }  // 대화상자 없이 시작 (자동 화면 캡처용)
 
 signals:
-    void finished();  // evaluation produced a result (also when stopped)
+    void finished();  // 평가 결과가 나왔다 (중단된 경우 포함)
 
 private:
     void start(bool interactive = true);
     void startRetry();
-    void launch(EvaluationThread* t);
+    void launch(EvaluationThread* thread);
     bool preflight(bool interactive, bool askToContinue);
     void onProgress(const fpe::Progress& p);
     void onLog(int level, const QString& text);
     void onFinished();
-    void syncSettings();
+    void saveSettings();  // 화면의 설정 값 → AppState
     void refreshReady();
+    void setSettingsEnabled(bool enabled);
 
-    AppState* st_;
-    QSpinBox *workers_, *extractTimeout_, *compareTimeout_;
-    QComboBox* scorePolicy_;
-    QCheckBox* saveTemplates_;
-    QPushButton *check_, *start_, *stop_, *retry_;
-    std::vector<std::pair<QCheckBox*, fpe::CallStatus>> retryStatus_;
-    StatusLabel* ready_;
-    QLabel *phase_, *counters_, *timing_;
-    QProgressBar* bar_;
-    QPlainTextEdit* log_;
-    EvaluationThread* thread_ = nullptr;
+    AppState* m_state;
+    QSpinBox *m_workers, *m_extractTimeout, *m_compareTimeout;
+    QComboBox* m_scorePolicy;
+    QCheckBox* m_saveTemplates;
+    QPushButton *m_check, *m_start, *m_stop, *m_retry;
+    std::vector<std::pair<QCheckBox*, fpe::CallStatus>> m_retryStatuses;  // 재수행할 상태 선택
+    StatusLabel* m_ready;
+    QLabel *m_phase, *m_counters, *m_timing;
+    QProgressBar* m_bar;
+    QPlainTextEdit* m_log;
+    EvaluationThread* m_thread = nullptr;  // 실행 중인 평가 (없으면 nullptr)
 };

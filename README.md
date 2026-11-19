@@ -7,7 +7,7 @@ Windows용 지문 인식 성능 평가 프로그램.
 
 | 경로 | 내용 |
 |---|---|
-| `algo/` | 지문 알고리즘 코어 (Gabor 강화 → 세선화 → minutiae 추출 → MCC 매칭) 와 KISA DLL 래퍼 |
+| `algo/` | 지문 알고리즘 코어 (Gabor 강화 → 세선화 → minutiae 추출 → MCC 매칭) 와 KISA DLL 래퍼. 클래스 구조는 [algo/DESIGN.md](algo/DESIGN.md) |
 | `bench/` | 실험 도구: `fpbench` (EER/FMR 벤치마크), `fpviz` (단계별 시각화), `fpcheck` (회전·이동 견고성) |
 | `tools/` | `exp.sh` (한 줄 실험), `dll_smoke.py` (DLL 호출 테스트) |
 | `experiments/results.csv` | 모든 실험 결과 로그 |
@@ -59,11 +59,14 @@ K-NBTC 규격 지문 DLL을 테스트 DB로 평가하고 리포트(HTML / Word)�
 
 | 경로 | 내용 |
 |---|---|
-| `eval/core/` | 평가 엔진 `evalcore`: DB 스캔, 시험 계획(규칙·seed·저장/불러오기), 워커 풀, 지표, 차트(SVG/PDF/EMF), 리포트(HTML/DOCX) |
-| `eval/host/` | `AlgoHost32.exe` / `AlgoHost64.exe`: DLL을 별도 프로세스에서 실행 (충돌·시간초과 격리, 가드 페이지로 버퍼 초과 탐지) |
+| `eval/core/` | 평가 엔진 `evalcore` (클래스마다 `.h` + `.cpp`): DB, 시험 규칙·계획, 알고리즘 워커, 평가 실행, 지표, 그래프(SVG/PDF/EMF), 리포트(HTML/Word) |
+| `eval/host/` | `AlgoHost32.exe` / `AlgoHost64.exe`: DLL을 별도 프로세스에서 실행 (충돌·시간초과 격리, 보호 영역으로 버퍼 초과 탐지) |
 | `eval/gui/` | Qt 6 GUI `FpEval.exe` |
 | `eval/cli/` | 명령줄 실행기 `fpeval.exe` |
-| `eval/tests/` | 지표 단위 테스트 `evaltests.exe`, 일부러 오작동하는 시험용 DLL (`dummy_*.dll`) |
+| `eval/tests/` | 단위 테스트 `evaltests.exe`, 일부러 오작동하는 시험용 DLL (`dummy_*.dll`) |
+
+클래스 구조와 수업 내용(클래스, 상속, 가상 함수, 연산자 오버로딩, 템플릿, 예외 처리 …)이 코드의 어디에 쓰였는지는
+[eval/DESIGN.md](eval/DESIGN.md)에 정리했다.
 
 ### 빌드 (Visual Studio 2022 + Qt 6.8)
 
@@ -72,7 +75,7 @@ cmake -S . -B build-win32 -G "Visual Studio 17 2022" -A Win32      # AlgoHost32.
 cmake --build build-win32 --config Release
 cmake -S . -B build-x64 -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 cmake --build build-x64 --config Release                           # FpEval.exe (+ Qt 런타임, AlgoHost32/64 자동 복사)
-build-x64/eval/Release/evaltests.exe                               # 지표 단위 테스트
+build-x64/eval/Release/evaltests.exe                               # 단위 테스트
 ```
 
 실행: `build-x64/eval/gui/Release/FpEval.exe`

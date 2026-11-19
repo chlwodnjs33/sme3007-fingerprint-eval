@@ -17,108 +17,121 @@
 #include "RunPage.h"
 #include "SetupPage.h"
 
-MainWindow::MainWindow() : st_(new AppState(this)) {
+namespace {
+enum Page { kSetup = 0, kRules, kRun, kResults, kReport };
+}
+
+MainWindow::MainWindow() : m_state(new AppState(this)) {
     setWindowTitle(tr("FpEval — 지문인식 알고리즘 성능 평가"));
-    st_->loadSettings();
+    m_state->loadSettings();
 
     auto* central = new QWidget(this);
-    auto* h = new QHBoxLayout(central);
-    h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(0);
+    auto* layout = new QHBoxLayout(central);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
 
-    auto* side = new QWidget(this);
-    side->setObjectName("sidebar");
-    auto* sl = new QVBoxLayout(side);
-    sl->setContentsMargins(0, 18, 0, 12);
-    auto* brand = new QLabel(tr("FpEval"), side);
-    brand->setObjectName("brand");
-    auto* sub = new QLabel(tr("K-NBTC 지문 DLL 평가"), side);
-    sub->setObjectName("brandSub");
-    nav_ = new QListWidget(side);
-    nav_->setObjectName("nav");
-    for (const QString& s : {tr("1  시험 설정"), tr("2  시험 규칙"), tr("3  실행"), tr("4  결과"), tr("5  리포트")}) nav_->addItem(s);
-    sl->addWidget(brand);
-    sl->addWidget(sub);
-    sl->addSpacing(16);
-    sl->addWidget(nav_, 1);
-    side->setFixedWidth(190);
-
-    pages_ = new QStackedWidget(this);
-    pages_->setObjectName("pages");
-    run_ = new RunPage(st_, this);
-    for (QWidget* p : std::initializer_list<QWidget*>{new SetupPage(st_, this), new RulesPage(st_, this), run_, new ResultsPage(st_, this),
-                                                     new ReportPage(st_, this)}) {
-        auto* wrap = new QWidget(this);
-        auto* wl = new QVBoxLayout(wrap);
-        wl->setContentsMargins(22, 18, 22, 18);
-        wl->addWidget(p);
-        pages_->addWidget(wrap);
+    // 페이지들: 모두 같은 AppState를 받는다
+    m_pages = new QStackedWidget(this);
+    m_pages->setObjectName("pages");
+    m_runPage = new RunPage(m_state, this);
+    for (QWidget* page : std::initializer_list<QWidget*>{new SetupPage(m_state, this), new RulesPage(m_state, this), m_runPage,
+                                                        new ResultsPage(m_state, this), new ReportPage(m_state, this)}) {
+        auto* wrapper = new QWidget(this);
+        auto* wrapperLayout = new QVBoxLayout(wrapper);
+        wrapperLayout->setContentsMargins(22, 18, 22, 18);
+        wrapperLayout->addWidget(page);
+        m_pages->addWidget(wrapper);
     }
-    h->addWidget(side);
-    h->addWidget(pages_, 1);
+    layout->addWidget(buildSidebar());
+    layout->addWidget(m_pages, 1);
     setCentralWidget(central);
 
-    connect(nav_, &QListWidget::currentRowChanged, pages_, &QStackedWidget::setCurrentIndex);
-    connect(run_, &RunPage::finished, this, [this] { nav_->setCurrentRow(3); });
-    connect(st_, &AppState::runningChanged, this, [this](bool running) {
-        // while an evaluation runs, its inputs are frozen
-        for (int i : {0, 1}) {
-            QListWidgetItem* it = nav_->item(i);
-            it->setFlags(running ? it->flags() & ~Qt::ItemIsEnabled : it->flags() | Qt::ItemIsEnabled);
+    connect(m_navigation, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
+    connect(m_runPage, &RunPage::finished, this, [this] { m_navigation->setCurrentRow(kResults); });
+    connect(m_state, &AppState::runningChanged, this, [this](bool running) {
+        // 평가 중에는 입력(설정, 규칙)을 바꿀 수 없게 한다
+        for (int page : {kSetup, kRules}) {
+            QListWidgetItem* item = m_navigation->item(page);
+            item->setFlags(running ? item->flags() & ~Qt::ItemIsEnabled : item->flags() | Qt::ItemIsEnabled);
         }
         updateStatus();
     });
-    for (auto sig : {&AppState::setupChanged, &AppState::planChanged, &AppState::resultChanged})
-        connect(st_, sig, this, &MainWindow::updateStatus);
+    for (auto signal : {&AppState::setupChanged, &AppState::planChanged, &AppState::resultChanged})
+        connect(m_state, signal, this, &MainWindow::updateStatus);
 
     buildMenu();
-    nav_->setCurrentRow(0);
+    m_navigation->setCurrentRow(kSetup);
     updateStatus();
     resize(1280, 820);
 }
 
+QWidget* MainWindow::buildSidebar() {
+    auto* sidebar = new QWidget(this);
+    sidebar->setObjectName("sidebar");
+    auto* layout = new QVBoxLayout(sidebar);
+    layout->setContentsMargins(0, 18, 0, 12);
+    auto* brand = new QLabel(tr("FpEval"), sidebar);
+    brand->setObjectName("brand");
+    auto* subtitle = new QLabel(tr("K-NBTC 지문 DLL 평가"), sidebar);
+    subtitle->setObjectName("brandSub");
+    m_navigation = new QListWidget(sidebar);
+    m_navigation->setObjectName("nav");
+    for (const QString& step : {tr("1  시험 설정"), tr("2  시험 규칙"), tr("3  실행"), tr("4  결과"), tr("5  리포트")}) m_navigation->addItem(step);
+    layout->addWidget(brand);
+    layout->addWidget(subtitle);
+    layout->addSpacing(16);
+    layout->addWidget(m_navigation, 1);
+    sidebar->setFixedWidth(190);
+    return sidebar;
+}
+
 void MainWindow::captureScreens(const QString& dir, const QString& dll, const QString& db, int iType, bool autorun) {
-    if (!dll.isEmpty()) st_->setDll(dll);
-    if (!db.isEmpty()) st_->setDatabase(db, fpe::NamingScheme::Auto);
-    if (iType > 0) st_->setIType(iType);
-    st_->outputDir = dir + "/runs";
-    st_->templateDir = dir + "/templates";
+    if (!dll.isEmpty()) m_state->setDll(dll);
+    if (!db.isEmpty()) m_state->setDatabase(db, fpe::NamingScheme::Auto);
+    if (iType > 0) m_state->setIType(iType);
+    AppState::Folders folders = m_state->folders();
+    folders.output = dir + "/runs";
+    folders.templates = dir + "/templates";
+    m_state->setFolders(folders);
     auto shot = [this, dir](int page, const QString& name) {
-        nav_->setCurrentRow(page);
+        m_navigation->setCurrentRow(page);
         for (int i = 0; i < 5; ++i) QApplication::processEvents();
         grab().save(dir + "/" + name + ".png");
     };
-    shot(0, "1_setup");
-    shot(1, "2_rules");
-    shot(2, "3_run_ready");
+    shot(kSetup, "1_setup");
+    shot(kRules, "2_rules");
+    shot(kRun, "3_run_ready");
     if (!autorun) {
         QTimer::singleShot(0, qApp, &QApplication::quit);
         return;
     }
-    connect(run_, &RunPage::finished, this, [=] {
-        shot(2, "3_run_done");
-        shot(3, "4_results");
-        shot(4, "5_report");
+    connect(m_runPage, &RunPage::finished, this, [=] {
+        shot(kRun, "3_run_done");
+        shot(kResults, "4_results");
+        shot(kReport, "5_report");
         QTimer::singleShot(0, qApp, &QApplication::quit);
     });
-    QTimer::singleShot(1500, this, [=] { if (run_->isRunning()) shot(2, "3_run_progress"); });
-    run_->startUnattended();
+    QTimer::singleShot(1500, this, [=] {
+        if (m_runPage->isRunning()) shot(kRun, "3_run_progress");
+    });
+    m_runPage->startUnattended();
 }
 
 void MainWindow::buildMenu() {
-    QMenu* f = menuBar()->addMenu(tr("파일(&F)"));
-    f->addAction(tr("종료"), QKeySequence::Quit, this, &QWidget::close);
-    QMenu* h = menuBar()->addMenu(tr("도움말(&H)"));
-    h->addAction(tr("FpEval 정보 / 오픈소스 고지"), this, &MainWindow::showAbout);
+    QMenu* file = menuBar()->addMenu(tr("파일(&F)"));
+    file->addAction(tr("종료"), QKeySequence::Quit, this, &QWidget::close);
+    QMenu* help = menuBar()->addMenu(tr("도움말(&H)"));
+    help->addAction(tr("FpEval 정보 / 오픈소스 고지"), this, &MainWindow::showAbout);
 }
 
 void MainWindow::updateStatus() {
-    QStringList s;
-    s << (st_->dllOk ? tr("알고리즘: %1 (%2-bit)").arg(QFileInfo(st_->dllPath).fileName()).arg(st_->dllBits) : tr("알고리즘: 미선택"));
-    s << (st_->db ? tr("DB: %1장").arg(st_->db->samples().size()) : tr("DB: 미선택"));
-    if (st_->plan) s << tr("비교 %1회").arg(st_->plan->comparisons.size());
-    if (st_->running) s << tr("● 평가 실행 중");
-    statusBar()->showMessage(s.join("   |   "));
+    QStringList parts;
+    const AppState::DllStatus& dll = m_state->dll();
+    parts << (dll.ok ? tr("알고리즘: %1 (%2-bit)").arg(QFileInfo(dll.path).fileName()).arg(dll.bits) : tr("알고리즘: 미선택"));
+    parts << (m_state->database() ? tr("DB: %1장").arg(m_state->database()->samples().size()) : tr("DB: 미선택"));
+    if (m_state->plan()) parts << tr("비교 %1회").arg(m_state->plan()->comparisons.size());
+    if (m_state->isRunning()) parts << tr("● 평가 실행 중");
+    statusBar()->showMessage(parts.join("   |   "));
 }
 
 void MainWindow::showAbout() {
@@ -133,14 +146,14 @@ void MainWindow::showAbout() {
                           "<p>평가 엔진·지표·차트(SVG/PDF/EMF)·DOCX/ZIP·TIFF/BMP 읽기·SHA-256은 직접 구현했습니다.</p>"));
 }
 
-void MainWindow::closeEvent(QCloseEvent* e) {
-    if (run_->isRunning()) {
+void MainWindow::closeEvent(QCloseEvent* event) {
+    if (m_runPage->isRunning()) {
         if (QMessageBox::question(this, tr("평가 실행 중"), tr("평가가 실행 중입니다. 중단하고 종료할까요?")) != QMessageBox::Yes) {
-            e->ignore();
+            event->ignore();
             return;
         }
-        run_->stop();
+        m_runPage->stop();
     }
-    st_->saveSettings();
-    e->accept();
+    m_state->saveSettings();
+    event->accept();
 }
