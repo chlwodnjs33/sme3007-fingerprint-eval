@@ -200,6 +200,17 @@ void EvaluationSession::prepareRetry() {
         m_previous = nullptr;  // 다른 DB/계획의 결과는 재수행에 쓸 수 없다
         return;
     }
+    // DLL 파일이 바뀌었거나(다시 빌드, 다른 DLL 지정) iType이 다르면 이전 성공 결과를 섞으면 안 된다.
+    // 한 리포트에 두 알고리즘의 점수가 섞이지 않도록 모든 호출을 새로 실행한다.
+    std::string changed;
+    if (!m_previous->dllSha256.empty() && m_previous->dllSha256 != m_result.dllSha256) changed = "algorithm DLL (SHA-256)";
+    else if (m_previous->config.iType != m_config.iType) changed = "iType";
+    if (!changed.empty()) {
+        log(LogEvent::Level::Warning, "retry of " + toUtf8(m_previous->runDir) + ": " + changed +
+                                          " differs from the original run, so nothing is reused and every call is executed again");
+        m_previous = nullptr;
+        return;
+    }
     m_result.parentRun = toUtf8(m_previous->runDir);
     std::string statuses;
     for (CallStatus s : m_retryStatuses) statuses += (statuses.empty() ? "" : ", ") + std::string(toString(s));
@@ -355,7 +366,7 @@ void EvaluationSession::applyScorePolicy(CompareRecord& record) const {
             record.status = CallStatus::Mismatch;
             record.detail = "score " + formatDouble(record.rawScore, 9) + " has more than 3 decimals (treated as comparison rejection)";
             break;
-        case ScorePolicy::RoundTo3: record.score = std::round(record.rawScore * 1000.0) / 1000.0; break;
+        case ScorePolicy::RoundTo3: record.score = proto::roundScoreTo3(record.rawScore); break;
         case ScorePolicy::AcceptAsIs: break;
     }
 }

@@ -17,7 +17,13 @@ std::vector<ErrorPoint> MetricsCalculator::errorCurve(const std::vector<double>&
     thresholds.insert(thresholds.end(), imp.begin(), imp.end());
     std::sort(thresholds.begin(), thresholds.end());
     thresholds.erase(std::unique(thresholds.begin(), thresholds.end()), thresholds.end());
-    if (!thresholds.empty()) thresholds.push_back(std::nextafter(thresholds.back(), std::numeric_limits<double>::infinity()));
+    if (!thresholds.empty()) {
+        thresholds.push_back(std::nextafter(thresholds.back(), std::numeric_limits<double>::infinity()));
+    } else if (genuineTotal > 0 || impostorTotal > 0) {
+        // 성공한 비교가 하나도 없어도 계획된 시도는 있다: 어느 임계값에서나 FMR = 0, FNMR = 실패 / N_G 이므로
+        // 점 하나로 남겨 둔다 (ZeroFMR, FMR100 등이 "100%"로 나온다. 교차점이 없으므로 EER은 N/A).
+        thresholds.push_back(0.0);
+    }
 
     std::vector<ErrorPoint> curve;
     curve.reserve(thresholds.size());
@@ -84,8 +90,9 @@ Metrics MetricsCalculator::compute(const std::vector<ScoredAttempt>& attempts, c
 
     // REJ: 실제로 수행한 비교 중 실패 비율 (수행하지 못한 비교는 분자·분모 모두에서 빠진다)
     const size_t genuineMatchFail = m.nGAttempted - m.nGOk, impostorMatchFail = m.nIAttempted - m.nIOk;
-    m.rejGenuine = m.nGAttempted ? double(genuineMatchFail) / m.nGAttempted : 0;
-    m.rejImpostor = m.nIAttempted ? double(impostorMatchFail) / m.nIAttempted : 0;
+    // 비교를 한 번도 하지 못했으면(모든 등록 실패 등) 비율을 정할 수 없으므로 N/A(NaN)
+    m.rejGenuine = m.nGAttempted ? double(genuineMatchFail) / m.nGAttempted : kNaN;
+    m.rejImpostor = m.nIAttempted ? double(impostorMatchFail) / m.nIAttempted : kNaN;
 
     // 명세: FNMR의 분자에는 점수를 얻지 못한 모든 본인 시도가 들어간다
     m.curve = errorCurve(m.genuineScores, m.impostorScores, double(m.nG), double(m.nI), double(m.nGEF + m.nGMF));

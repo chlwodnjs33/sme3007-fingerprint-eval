@@ -22,7 +22,8 @@ struct ReportItems {
 
 struct ReportOptions {
     bool html = true, docx = true;
-    bool figures = true;  // 그래프를 SVG + PDF + EMF로 따로 저장 (명세: 벡터 형식 그림 별도 저장)
+    bool figures = true;  // 그래프를 SVG + PDF + EMF로 따로 저장. HTML/Word를 만들면 이 값과 상관없이 저장한다
+                          // (명세: 리포트에 포함된 그래프는 벡터 형식으로 별도 저장)
     bool dataCsv = true;  // 오류 곡선과 지표를 CSV로
     ReportItems items;
     std::string title = "지문인식 알고리즘 성능 평가 리포트";

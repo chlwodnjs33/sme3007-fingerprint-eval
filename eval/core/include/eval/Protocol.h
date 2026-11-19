@@ -6,6 +6,7 @@
 //   MessageWriter w;  w << ret << score << message;
 //   MessageReader r(data, n);  r >> ret >> score >> message;  if (!r) { 형식 오류 }
 #pragma once
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -39,6 +40,14 @@ enum MismatchFlag : uint32_t {
     kScorePrecision = 1u << 5,       // 점수가 소수 셋째 자리보다 정밀함
     kInputModified = 1u << 6,        // 입력 버퍼(영상, 템플릿)를 고쳤음
 };
+
+// 점수가 소수 셋째 자리 값인지 검사한다 (규격: "최대 소수점 3째자리까지").
+// float 변수로 계산한 점수(예: 수업 예제의 0.8f)는 double로 넘어오면서 0.800000011920929처럼
+// 아주 작은 오차가 붙는다. float의 표현 오차는 3e-8 이하이므로, 1e-6 이하의 차이는 셋째 자리 값으로 본다.
+// 0.8004처럼 넷째 자리 이하에 실제 값이 있으면 true.
+constexpr double kScoreDecimalTolerance = 1e-6;
+inline double roundScoreTo3(double score) { return std::round(score * 1000.0) / 1000.0; }
+inline bool hasExtraDecimals(double score) { return std::fabs(score - roundScoreTo3(score)) > kScoreDecimalTolerance; }
 
 // HostStatus::Exception 응답의 예외 종류
 enum class Fault : uint32_t {

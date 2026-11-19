@@ -90,7 +90,9 @@ ReportFiles ReportGenerator::generate(const ReportOptions& options) const {
     fs::create_directories(dir / "figures", ec);
     if (ec) throw ReportError("cannot create " + toUtf8(dir));
 
-    if (options.figures) saveFigures(dir, options, files);
+    // 명세: 리포트에 넣은 그래프는 벡터 형식으로 별도 저장한다. 리포트(HTML/Word)를 만들면 항상 저장하고,
+    // figures 옵션은 리포트 없이 그래프 파일만 원할 때 쓴다.
+    if (options.figures || options.html || options.docx) saveFigures(dir, options, files);
     if (options.dataCsv) saveData(dir, files);
 
     // 사용자가 고른 형식의 작성기들 [기반 클래스 포인터의 목록 → 다형성]

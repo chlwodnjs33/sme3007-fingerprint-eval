@@ -352,7 +352,9 @@ void AlgoWorker::compare(const std::vector<uint8_t>& enrollTemplate, const std::
     uint32_t flags = 0;
     in >> ret >> score >> errorCode >> record.message >> algoMs >> flags;
     record.ret = ret, record.errorCode = errorCode, record.algoMs = algoMs, record.flags = flags;
-    record.score = record.rawScore = score;
+    record.rawScore = score;
+    // float 오차만 있는 셋째 자리 점수(0.800000012 → 0.8)는 의도한 값으로 맞춘다. 원래 값은 rawScore에 남는다.
+    record.score = (score >= 0.0 && score <= 1.0 && !proto::hasExtraDecimals(score)) ? proto::roundScoreTo3(score) : score;
     if (!in) {
         record.status = CallStatus::HostError;
         record.detail = "malformed response";

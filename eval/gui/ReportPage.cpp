@@ -76,6 +76,16 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
     m_figures = new QCheckBox(tr("그래프를 SVG · PDF · EMF 벡터 파일로 별도 저장"), this);
     m_csv = new QCheckBox(tr("지표·오류 곡선 데이터 CSV"), this);
     for (QCheckBox* box : {m_html, m_docx, m_figures, m_csv}) box->setChecked(true);
+    // 명세: 리포트에 넣은 그래프는 별도 저장이 필수다. HTML이나 Word를 고르면 그래프 저장을 끌 수 없게 한다.
+    auto lockFigures = [this] {
+        const bool report = m_html->isChecked() || m_docx->isChecked();
+        if (report) m_figures->setChecked(true);
+        m_figures->setEnabled(!report);
+        m_figures->setToolTip(report ? tr("리포트에 넣은 그래프는 항상 벡터 파일로 별도 저장됩니다 (명세 요구사항)") : QString());
+    };
+    connect(m_html, &QCheckBox::toggled, this, lockFigures);
+    connect(m_docx, &QCheckBox::toggled, this, lockFigures);
+    lockFigures();
     m_title = new QLineEdit(tr("지문인식 알고리즘 성능 평가 리포트"), this);
     m_databaseLabel = new QLineEdit(this);
     m_databaseLabel->setPlaceholderText(tr("그래프 제목에 붙일 DB 이름 (기본: 폴더 이름)"));

@@ -138,6 +138,22 @@ void testFailures() {
     NEAR(m2.fta, 0.5);
 }
 
+// 모든 등록이 실패한 알고리즘: 비교를 한 번도 못 했지만 계획된 시도는 있다
+void testAllEnrollFailed() {
+    const std::vector<ScoredAttempt> v = {{true, AttemptOutcome::EnrollFailure, 0}, {false, AttemptOutcome::EnrollFailure, 0}};
+    const Metrics m = MetricsCalculator().compute(v, counts(2, 2, 2, 0));
+    NEAR(m.fte, 1.0);
+    CHECK(std::isnan(m.rejGenuine) && std::isnan(m.rejImpostor));  // 0/0 → N/A (0%가 아님)
+    CHECK(m.curve.size() == 1);
+    NEAR(m.curve.front().fmr, 0.0);   // 계획된 타인 시도 중 수락된 것 없음
+    NEAR(m.curve.front().fnmr, 1.0);  // 계획된 본인 시도는 모두 실패
+    CHECK(m.zeroFmr.defined());
+    NEAR(m.zeroFmr.value, 1.0);
+    NEAR(m.fmr100.value, 1.0);
+    CHECK(!m.zeroFnmr.defined());
+    CHECK(std::isnan(m.eer.eer));  // 교차점이 없어 EER은 정할 수 없다
+}
+
 void testFmr100() {
     // 타인 200개(0.000..0.199), 본인 0.15, 0.5: FMR <= 1% 이려면 t > 0.197 -> 본인 0.15는 거부
     std::vector<ScoredAttempt> v;
@@ -338,6 +354,19 @@ void testProtocol() {
     CHECK(!truncated);
 }
 
+// 점수 자릿수 검사: float로 계산한 셋째 자리 점수(수업 예제 DLL의 0.8f)는 허용, 넷째 자리 값은 거부
+void testScoreDecimals() {
+    const double sampleDllScore = 0.8f;  // 0.800000011920929
+    CHECK(sampleDllScore != 0.8);
+    CHECK(!proto::hasExtraDecimals(sampleDllScore));
+    CHECK(proto::roundScoreTo3(sampleDllScore) == 0.8);
+    CHECK(!proto::hasExtraDecimals(static_cast<double>(0.123f)));
+    CHECK(!proto::hasExtraDecimals(0.0) && !proto::hasExtraDecimals(1.0) && !proto::hasExtraDecimals(0.437));
+    CHECK(proto::hasExtraDecimals(0.8004));
+    CHECK(proto::hasExtraDecimals(0.1235));
+    CHECK(proto::hasExtraDecimals(0.80001));
+}
+
 void testCallStatus() {
     for (CallStatus s : {CallStatus::Ok, CallStatus::Timeout, CallStatus::Crash, CallStatus::Mismatch})
         CHECK(callStatusFromString(toString(s)) == s);
@@ -445,6 +474,7 @@ int main() {
     testFvcEstimate();
     testEerEstimatorPolymorphism();
     testFailures();
+    testAllEnrollFailed();
     testFmr100();
     testPlanRules();
     testSelectionRules();
@@ -454,6 +484,7 @@ int main() {
     testAccumulator();
     testSha256();
     testProtocol();
+    testScoreDecimals();
     testCallStatus();
     testImages();
     testDuplicateAcrossFormats();

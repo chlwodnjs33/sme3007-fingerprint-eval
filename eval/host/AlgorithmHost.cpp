@@ -211,7 +211,7 @@ void AlgorithmHost::handleCompare(proto::MessageReader& in) {
     if (ret != 1 && ret > 0) flags |= proto::kReturnInvalid;
     if (ret == 1) {
         if (!(score >= 0.0 && score <= 1.0)) flags |= proto::kScoreOutOfRange;
-        else if (std::fabs(score * 1000.0 - std::round(score * 1000.0)) > 1e-6) flags |= proto::kScorePrecision;
+        else if (proto::hasExtraDecimals(score)) flags |= proto::kScorePrecision;
     }
     if (std::memcmp(m_enrollTemplate.data(), enrollTpl.data, enrollTpl.size) != 0 ||
         std::memcmp(m_attemptTemplate.data(), attemptTpl.data, attemptTpl.size) != 0)
