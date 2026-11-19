@@ -14,12 +14,16 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <map>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
 
-#include "fp/fpalgo.h"
+#include "fp/FeatureExtractor.h"
+#include "fp/Matcher.h"
+#include "fp/PreparedTemplate.h"
 #include "metrics.h"
 #include "tiff.h"
 
@@ -32,8 +36,8 @@ struct Sample {
     std::string name;
     int subject = 0, impression = 0;
     GrayImage img;
-    fp::Template tpl;
-    fp::PreparedPtr prep;
+    fp::FingerprintTemplate tpl;
+    std::unique_ptr<fp::PreparedTemplate> prep;
     fp::ExtractStats st;
     bool ok = false;
     double extractMs = 0;
@@ -94,12 +98,16 @@ DbResult runDb(const DbSpec& spec, const fp::Params& prm, int threads, bool roun
     parallelFor(res.n, threads, [&](int i) {
         auto t0 = Clock::now();
         Sample& s = S[i];
-        s.ok = fp::extract(s.img.pixels.data(), s.img.width, s.img.height, prm, s.tpl, &s.st);
-        // round-trip through the serialized format, exactly as the DLL would
-        fp::Template rt;
-        std::vector<uint8_t> bytes = fp::serialize(s.tpl);
-        s.ok = s.ok && fp::deserialize(bytes.data(), bytes.size(), rt);
-        s.prep = fp::prepare(rt, prm);
+        try {
+            s.tpl = fp::FeatureExtractor(prm).extract(s.img.pixels.data(), s.img.width, s.img.height, &s.st);
+            // round-trip through the serialized format, exactly as the DLL would
+            const std::vector<uint8_t> bytes = s.tpl.toBytes();
+            const fp::FingerprintTemplate rt = fp::FingerprintTemplate::fromBytes(bytes.data(), bytes.size());
+            s.prep = std::make_unique<fp::PreparedTemplate>(rt, prm);
+            s.ok = true;
+        } catch (const std::exception&) {
+            s.ok = false;  // failure to enroll: its comparisons are rejected
+        }
         s.extractMs = ms(t0, Clock::now());
     });
 
@@ -113,11 +121,12 @@ DbResult runDb(const DbSpec& spec, const fp::Params& prm, int threads, bool roun
                            : (S[a].impression == 1 && S[b].impression == 1 && S[a].subject < S[b].subject);
             P.push_back({a, b, gen, fvc});
         }
+    const fp::Matcher matcher(prm);
     auto t0 = Clock::now();
     parallelFor(static_cast<int>(P.size()), threads, [&](int i) {
         Pair& p = P[i];
         if (!S[p.a].ok || !S[p.b].ok) return;  // failure -> score stays -1 (reject)
-        double s = fp::match(*S[p.a].prep, *S[p.b].prep, prm);
+        double s = matcher.compare(*S[p.a].prep, *S[p.b].prep);
         p.score = round3 ? std::round(s * 1000.0) / 1000.0 : s;
     });
     res.matchMs = ms(t0, Clock::now()) * threads / std::max<size_t>(1, P.size());
@@ -142,6 +151,7 @@ DbResult runDb(const DbSpec& spec, const fp::Params& prm, int threads, bool roun
     if (!dumpDir.empty()) {
         fs::create_directories(dumpDir);
         std::ofstream o(fs::path(dumpDir) / (res.db + "_scores.csv"));
+        o << std::setprecision(17);  // full precision: dumps are compared exactly between builds
         o << "enroll,probe,kind,fvc,score\n";
         for (const auto& p : P)
             o << S[p.a].name << ',' << S[p.b].name << ',' << (p.genuine ? 'G' : 'I') << ',' << p.fvc << ','
@@ -159,7 +169,7 @@ DbResult runDb(const DbSpec& spec, const fp::Params& prm, int threads, bool roun
 
 int main(int argc, char** argv) {
     std::vector<DbSpec> dbs;
-    fp::Params prm = fp::defaultParams();
+    fp::Params prm = fp::ParamTable::defaults();
     std::string tag = "run", dumpDir, resultsCsv = "experiments/results.csv";
     int threads = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
     bool round3 = true, profiles = true;
@@ -178,7 +188,7 @@ int main(int argc, char** argv) {
         } else if (a == "--set") {
             std::string v = next();
             auto eq = v.find('=');
-            if (eq == std::string::npos || !fp::setParam(prm, v.substr(0, eq), std::stod(v.substr(eq + 1)))) {
+            if (eq == std::string::npos || !fp::ParamTable::set(prm, v.substr(0, eq), std::stod(v.substr(eq + 1)))) {
                 std::fprintf(stderr, "bad --set %s\n", v.c_str());
                 return 2;
             }
@@ -193,7 +203,7 @@ int main(int argc, char** argv) {
     if (dbs.empty())
         dbs = {{"data/FVC2000_DB3_B", 1}, {"data/FVC2002_DB3_B", 2}, {"data/FVC2004_DB1_B", 3}};
 
-    const std::string pstr = fp::paramsToString(prm, fp::defaultParams());
+    const std::string pstr = fp::ParamTable::describeChanges(prm, fp::ParamTable::defaults());
     std::printf("tag=%s  params: %s\n", tag.c_str(), pstr.c_str());
     std::printf("%-15s %7s %7s %7s %7s %7s | %7s %7s | %5s %5s %4s %7s %6s\n", "DB", "EER%", "FMR100", "FMR1k",
                 "ZeroFMR", "EERthr", "fvcEER", "fvcF100", "minu", "lam", "FTE", "ext_ms", "mt_ms");
@@ -208,7 +218,7 @@ int main(int argc, char** argv) {
     double sumEer = 0, sumF100 = 0, sumF1k = 0;
     const std::string stamp = nowStamp();
     for (const auto& d : dbs) {
-        DbResult r = runDb(d, profiles ? fp::paramsForType(prm, d.iType) : prm, threads, round3, dumpDir);
+        DbResult r = runDb(d, profiles ? fp::ParamTable::forSensor(prm, d.iType) : prm, threads, round3, dumpDir);
         std::printf("%-15s %7.3f %7.3f %7.3f %7.3f %7.3f | %7.3f %7.3f | %5.1f %5.2f %4d %7.1f %6.2f\n", r.db.c_str(),
                     100 * r.full.eer, 100 * r.full.fmr100, 100 * r.full.fmr1000, 100 * r.full.zeroFmr,
                     r.full.eerThreshold, 100 * r.fvc.eer, 100 * r.fvc.fmr100, r.avgMinutiae, r.avgLambda, r.fte,

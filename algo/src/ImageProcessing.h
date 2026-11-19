@@ -1,40 +1,22 @@
-// Small image-processing toolkit (float images, separable filters, morphology).
+// 작은 영상 처리 함수 모음: 가우시안 흐림, 상자 평균, 소벨 미분, 보간, 이진 형태학, 세선화, 거리 변환.
+// 상태가 없는 수학 함수들이라 네임스페이스로 묶었다.
 #pragma once
-#include <cstdint>
-#include <vector>
+#include "Image.h"
 
-namespace fp {
+namespace fp::imaging {  // [중첩 네임스페이스]
 
-template <typename T>
-struct Grid {
-    int w = 0, h = 0;
-    std::vector<T> d;
-    Grid() = default;
-    Grid(int w_, int h_, T v = T{}) : w(w_), h(h_), d(static_cast<size_t>(w_) * h_, v) {}
-    T& at(int x, int y) { return d[static_cast<size_t>(y) * w + x]; }
-    const T& at(int x, int y) const { return d[static_cast<size_t>(y) * w + x]; }
-    bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
-    T clampAt(int x, int y) const {
-        x = x < 0 ? 0 : (x >= w ? w - 1 : x);
-        y = y < 0 ? 0 : (y >= h ? h - 1 : y);
-        return at(x, y);
-    }
-};
-using ImgF = Grid<float>;
-using ImgU8 = Grid<uint8_t>;
+void gaussianBlur(FloatImage& image, float sigma);
+void boxMean(const FloatImage& source, FloatImage& result, int radius);  // 경계는 영상 안쪽만 평균
+void sobel(const FloatImage& source, FloatImage& gx, FloatImage& gy);
+float bilinear(const FloatImage& image, float x, float y);
 
-void gaussianBlur(ImgF& img, float sigma);
-void boxMean(const ImgF& src, ImgF& dst, int radius);          // clamped borders
-void sobel(const ImgF& src, ImgF& gx, ImgF& gy);
-float bilinear(const ImgF& img, float x, float y);
+// 이진 영상(0/1) 처리
+void dilate3(ByteImage& mask);  // 3x3 팽창
+void erode3(ByteImage& mask);   // 3x3 침식
+void keepLargestComponent(ByteImage& mask);
+void fillHoles(ByteImage& mask);
+void removeSmallComponents(ByteImage& mask, uint8_t value, int minSize);  // 8방향 연결
+void zhangSuenThin(ByteImage& mask);  // 두께 1화소로 세선화
+FloatImage chamferDistance(const ByteImage& mask);  // 가장 가까운 0까지의 거리 (영상 테두리 밖도 0)
 
-// Binary helpers (0/1 grids)
-void dilate3(ImgU8& m);
-void erode3(ImgU8& m);
-void keepLargestComponent(ImgU8& m);
-void fillHoles(ImgU8& m);
-void removeSmallComponents(ImgU8& m, uint8_t value, int minSize);  // 8-connected
-void zhangSuenThin(ImgU8& m);
-ImgF chamferDistance(const ImgU8& mask);  // distance to nearest 0 (image border counts as 0)
-
-}  // namespace fp
+}  // namespace fp::imaging

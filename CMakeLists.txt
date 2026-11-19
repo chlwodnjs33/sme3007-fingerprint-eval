@@ -20,11 +20,21 @@ endif()
 
 # ---- Fingerprint algorithm (core library) ----
 add_library(fpcore STATIC
-  algo/src/image_ops.cpp
-  algo/src/extract.cpp
-  algo/src/mcc.cpp
-  algo/src/template_io.cpp
-  algo/src/params.cpp
+  # 공통
+  algo/src/Geometry.cpp
+  algo/src/Params.cpp
+  algo/src/FingerprintTemplate.cpp
+  algo/src/ImageProcessing.cpp
+  # 특징 추출
+  algo/src/GaborFilterBank.cpp
+  algo/src/MinutiaDetector.cpp
+  algo/src/FeatureExtractor.cpp
+  # 매칭
+  algo/src/PreparedTemplate.cpp
+  algo/src/Alignment.cpp
+  algo/src/MinutiaPairing.cpp
+  algo/src/SimilarityScores.cpp
+  algo/src/Matcher.cpp
 )
 target_include_directories(fpcore PUBLIC algo/include)
 # Allow reassociation so the filter/correlation inner loops vectorize (results stay deterministic per build).
@@ -38,7 +48,7 @@ if(FP_FAST_MATH)
 endif()
 
 # ---- KISA-compatible DLL ----
-add_library(FpAlgo SHARED algo/src/kisa_api.cpp)
+add_library(FpAlgo SHARED algo/src/KisaApi.cpp)
 target_link_libraries(FpAlgo PRIVATE fpcore)
 set_target_properties(FpAlgo PROPERTIES PREFIX "")
 

@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <string>
 
-#include "fp/fpalgo.h"
+#include "fp/FeatureExtractor.h"
 #include "png.h"
 #include "tiff.h"
 
@@ -17,12 +17,12 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: fpviz <image.tif> <out.png> [--set name=value]...\n");
         return 2;
     }
-    fp::Params prm = fp::defaultParams();
+    fp::Params prm = fp::ParamTable::defaults();
     for (int i = 3; i + 1 < argc; i += 2) {
         std::string v = argv[i + 1];
         auto eq = v.find('=');
         if (std::string(argv[i]) != "--set" || eq == std::string::npos ||
-            !fp::setParam(prm, v.substr(0, eq), std::stod(v.substr(eq + 1)))) {
+            !fp::ParamTable::set(prm, v.substr(0, eq), std::stod(v.substr(eq + 1)))) {
             std::fprintf(stderr, "bad option %s %s\n", argv[i], argv[i + 1]);
             return 2;
         }
@@ -33,10 +33,9 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", err.c_str());
         return 1;
     }
-    fp::Template t;
     fp::ExtractStats st;
     fp::ExtractDebug dbg;
-    fp::extract(img.pixels.data(), img.width, img.height, prm, t, &st, &dbg);
+    const fp::FingerprintTemplate t = fp::FeatureExtractor(prm).extract(img.pixels.data(), img.width, img.height, &st, &dbg);
 
     const int w = img.width, h = img.height, W = 3 * w;
     std::vector<uint8_t> rgb(static_cast<size_t>(W) * h * 3);
