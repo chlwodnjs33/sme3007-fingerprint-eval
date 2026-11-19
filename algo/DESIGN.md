@@ -10,6 +10,7 @@ KISA_Enroll / KISA_Attempt (KisaApi.cpp)
   └ FeatureExtractor::extract ─ ExtractionPipeline
        정규화 → 방향 추정 → 지문 영역 분리 → 융선 간격 → Gabor 강화(2회, GaborFilterBank)
        → 이진화·세선화 → 특징점 검출·거짓 특징점 제거(MinutiaDetector)
+       → 특징점이 3개 미만이면 지문이 아닌 영상으로 보고 ExtractError (KISA 등록 실패, FTE)
        → 블록 방향장, 축소 융선 영상
   └ FingerprintTemplate::toBytes  → 템플릿 바이트 (형식 v3)
 
@@ -18,7 +19,8 @@ KISA_Compare (KisaApi.cpp)
   └ PreparedTemplate  : 특징점마다 MCC 실린더를 미리 만든다
   └ Matcher::compare  : A→B, B→A 평균
        1) MCC 국소 유사도 + LSS-R 이완
-       2) 정렬 후보(MCC 상위 쌍, Hough) → 특징점 짝짓기(MinutiaPairing)
+       2) 정렬 후보(MCC 상위 대응 쌍) → 특징점 짝짓기(MinutiaPairing)
+          (Hough 투표 후보도 구현돼 있지만 실험에서 효과가 없어 기본값 houghPeaks=0 으로 꺼 둠)
        3) 방향장 유사도, 4) 융선 상관 (SimilarityScores, AlignmentMap으로 강체/탄성 정렬 모두 지원)
        FVC2004 DB1(iType 3)은 탄성(ThinPlateSpline) 정렬로 2)~4)를 다시 계산
        → 가중 결합 → 1 - exp(-s / tau) → 소수 셋째 자리 반올림
@@ -39,7 +41,7 @@ KISA_Compare (KisaApi.cpp)
 | `src/GaborFilterBank.h` | `GaborFilterBank` | 방향별 Gabor 커널 |
 | `src/MinutiaDetector.h` | `MinutiaDetector` | 특징점 검출과 거짓 특징점 제거 |
 | `src/Alignment.h` | `RigidTransform`, `ThinPlateSpline`, `AlignmentMap` → `RigidAlignmentMap` / `ElasticAlignmentMap` | 정렬 |
-| `src/MinutiaPairing.h` | `MinutiaPairing`, `PairResult` | 특징점 짝짓기, Hough 정렬 후보 |
+| `src/MinutiaPairing.h` | `MinutiaPairing`, `PairResult` | 특징점 짝짓기, Hough 정렬 후보(기본 꺼짐) |
 | `src/SimilarityScores.h` | `orientationSimilarity()`, `ridgeSimilarity()` | 정렬 후 전역 유사도 |
 | `src/Matcher.cpp` | (내부) `OneWayMatch` | 한 방향 매칭의 단계별 계산 |
 | `src/FeatureExtractor.cpp` | (내부) `ExtractionPipeline` | 추출 단계별 계산 |

@@ -7,7 +7,7 @@ namespace fpe {
 
 const std::vector<SensorProfile>& SensorProfile::all() {
     static const std::vector<SensorProfile> profiles = {
-        {1, 448, 478, "FVC2000_DB3", "FVC2000 DB3 (capacitive, 500 dpi)"},
+        {1, 448, 478, "FVC2000_DB3", "FVC2000 DB3 (optical, 500 dpi)"},
         {2, 300, 300, "FVC2002_DB3", "FVC2002 DB3 (capacitive, 500 dpi)"},
         {3, 640, 480, "FVC2004_DB1", "FVC2004 DB1 (optical, 500 dpi)"},
         {5, 280, 320, "DIG00", "K-NBTC IZZIX FD-100"},

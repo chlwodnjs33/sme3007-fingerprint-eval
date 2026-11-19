@@ -53,8 +53,8 @@ int extractTemplate(int iType, unsigned char* image, unsigned char* out, int* si
         std::memcpy(out, bytes.data(), bytes.size());
         *size = static_cast<int>(bytes.size());
         return 1;
-    } catch (const fp::ExtractError&) {
-        setError(code, message, kExtractFailed, "feature extraction failed");
+    } catch (const fp::ExtractError& e) {
+        setError(code, message, kExtractFailed, e.what());  // 예: "not a usable fingerprint: only 0 minutiae found"
     } catch (const std::exception& e) {  // 메모리 부족 등
         setError(code, message, kInternal, e.what());
     } catch (...) {

@@ -29,6 +29,8 @@ struct Params {
     float filterDist    = 1.0f;    // x 융선 간격
     float filterGap     = 0.0f;    // x 융선 간격: 마주 보는 끝점 쌍을 지우는 거리 (0 = 끔)
     int   maxMinutiae   = 120;
+    int   minMinutiae   = 3;       // 이보다 적으면 지문이 아닌 영상(빈 영상 등)으로 보고 추출 실패 처리
+                                   // (FVC 영상 240장의 최소값은 11개라 정상 지문은 걸리지 않는다)
     float minCoherence  = 0.0f;    // 방향 일관성이 이보다 낮은 특징점 제외
     float qualMin       = 0.3f;    // 융선 선명도가 이보다 낮은 특징점 제외
     float qualRadius    = 1.0f;    // x 융선 간격, 선명도 계산 창 반지름

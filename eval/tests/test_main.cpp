@@ -366,6 +366,48 @@ void testImages() {
     CHECK(SensorProfile::findBySize(640, 480)->iType == 3);
 }
 
+// 같은 화소를 BMP / PGM / RAW 로 저장해도 같은 영상으로 찾아야 한다 (파일 내용은 서로 다름)
+void testDuplicateAcrossFormats() {
+    const int w = 5, h = 3;
+    std::vector<uint8_t> pixels(w * h);
+    for (int i = 0; i < w * h; ++i) pixels[i] = static_cast<uint8_t>(i * 17);
+
+    std::string pgm = "P5\n5 3\n255\n";
+    pgm.append(pixels.begin(), pixels.end());
+
+    // 8비트 BMP: 머리말 54 + 색상표 1024 + 아래 줄부터, 한 줄을 4바이트 단위로 채움
+    const int stride = (w + 3) / 4 * 4;
+    const uint32_t dataOffset = 54 + 1024, fileSize = dataOffset + stride * h;
+    std::vector<uint8_t> bmp(fileSize, 0);
+    auto put32 = [&](size_t at, uint32_t v) { for (int k = 0; k < 4; ++k) bmp[at + k] = static_cast<uint8_t>(v >> (8 * k)); };
+    bmp[0] = 'B', bmp[1] = 'M';
+    put32(2, fileSize), put32(10, dataOffset), put32(14, 40), put32(18, w), put32(22, h);
+    bmp[26] = 1, bmp[28] = 8;  // 면 1개, 8비트
+    put32(46, 256);
+    for (int i = 0; i < 256; ++i) bmp[54 + 4 * i] = bmp[55 + 4 * i] = bmp[56 + 4 * i] = static_cast<uint8_t>(i);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) bmp[dataOffset + (h - 1 - y) * stride + x] = pixels[y * w + x];
+
+    const fs::path dir = fs::temp_directory_path() / "fpeval_test_formats";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    writeFile(dir / "101_1.bmp", bmp.data(), bmp.size());
+    writeTextFile(dir / "101_2.pgm", pgm);
+    writeFile(dir / "102_1.raw", pixels.data(), pixels.size());
+    pixels[0] ^= 1;  // 화소 하나만 다른 영상
+    writeFile(dir / "102_2.raw", pixels.data(), pixels.size());
+
+    Database db;
+    db.scan(dir, NamingScheme::Auto);
+    CHECK(db.computeContentHashes() == 2);  // 101_2, 102_1 이 101_1 과 같다
+    const int bmpSample = db.findSample("101_1"), pgmSample = db.findSample("101_2");
+    const int rawSample = db.findSample("102_1"), otherSample = db.findSample("102_2");
+    CHECK(db.sameContent(bmpSample, pgmSample) && db.sameContent(bmpSample, rawSample));
+    CHECK(!db.sameContent(rawSample, otherSample));
+    CHECK(db.duplicateGroups().size() == 1 && db.duplicateGroups().front().size() == 3);
+    fs::remove_all(dir);
+}
+
 void testDatabaseErrors() {
     CHECK_THROWS(Database().scan(fs::temp_directory_path() / "fpeval_no_such_folder", NamingScheme::Auto), DatabaseError);
     const fs::path empty = fs::temp_directory_path() / "fpeval_empty_db";
@@ -414,6 +456,7 @@ int main() {
     testProtocol();
     testCallStatus();
     testImages();
+    testDuplicateAcrossFormats();
     testDatabaseErrors();
     testCharts();
     testZip();

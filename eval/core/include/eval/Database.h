@@ -39,11 +39,13 @@ public:
     std::string schemeName() const;
     std::string summary() const;  // "80 images, 10 subjects x 8 impressions"
 
-    // 같은 영상이 다른 이름으로 들어 있는지 찾기 위해 파일 내용의 해시를 계산한다.
-    // 앞의 영상과 내용이 같은 영상의 수를 돌려준다.
+    // 같은 영상이 다른 이름(또는 다른 파일 형식)으로 들어 있는지 찾기 위해 화소의 해시를 계산한다.
+    // 앞의 영상과 화소가 같은 영상의 수를 돌려준다.
     size_t computeContentHashes();
     bool sameContent(int a, int b) const;
     std::vector<std::vector<int>> duplicateGroups() const;  // 내용이 같은 영상 묶음 (2장 이상)
+
+    static std::string pixelHash(const fs::path& path);  // 파일 형식과 상관없이 화소가 같으면 같은 값
 
 private:
     bool scanUnderscoreNames(const std::vector<fs::path>& files);

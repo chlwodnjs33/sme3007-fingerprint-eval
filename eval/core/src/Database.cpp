@@ -124,12 +124,27 @@ int Database::findSample(const std::string& id) const {
     return it == m_byId.end() ? -1 : it->second;
 }
 
+// 영상의 화소 해시. 같은 영상을 다른 형식(TIFF / BMP / PGM / RAW)으로 저장해도 같은 값이 나오도록
+// 파일 전체가 아니라 읽어 들인 화소만 해시한다. RAW 파일은 머리말이 없어 파일 자체가 화소이다.
+// 읽을 수 없는 파일은 파일 전체의 해시를 쓴다 (평가 전 사전 점검에서 따로 알려 준다).
+std::string Database::pixelHash(const fs::path& path) {
+    if (toLower(toUtf8(path.extension())) != ".raw") {
+        try {
+            const GrayImage image = loadImage(path);
+            return Sha256::ofData(image.pixels.data(), image.pixels.size());
+        } catch (const ImageError&) {
+            // 아래에서 파일 해시로 대신한다
+        }
+    }
+    return Sha256::ofFile(path);
+}
+
 size_t Database::computeContentHashes() {
     m_hashes.assign(m_samples.size(), {});
     std::map<std::string, int> seen;
     size_t duplicates = 0;
     for (size_t i = 0; i < m_samples.size(); ++i) {
-        m_hashes[i] = Sha256::ofFile(m_samples[i].path);
+        m_hashes[i] = pixelHash(m_samples[i].path);
         if (!m_hashes[i].empty() && !seen.emplace(m_hashes[i], static_cast<int>(i)).second) ++duplicates;
     }
     return duplicates;

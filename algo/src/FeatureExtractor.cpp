@@ -264,14 +264,17 @@ FingerprintTemplate ExtractionPipeline::run(ExtractStats* stats, ExtractDebug* d
     enhance();
     thin();
     findMinutiae();
+    if (debug) fillDebug(*debug);  // 실패해도 시각화 도구가 중간 영상을 볼 수 있게 먼저 채운다
+    if (stats) fillStats(*stats);
+    // 빈 영상, 잡음 영상처럼 지문이 아닌 입력은 템플릿을 만들지 않고 실패로 알린다 (KISA 규격의 등록 실패, FTE)
+    if (static_cast<int>(m_minutiae.size()) < m_p.minMinutiae)
+        throw ExtractError("not a usable fingerprint: only " + std::to_string(m_minutiae.size()) + " minutiae found");
     FingerprintTemplate t;
     t.width = m_width;
     t.height = m_height;
     t.minutiae = m_minutiae;
     storeOrientationField(t);
     storeRidgeImage(t);
-    if (debug) fillDebug(*debug);
-    if (stats) fillStats(*stats);
     return t;
 }
 
