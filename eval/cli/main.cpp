@@ -1,11 +1,11 @@
 // fpeval: 지문인식 알고리즘 평가 프로그램의 명령줄 버전.
 //
 // 새 평가:
-//   fpeval --dll FpAlgo.dll --db data/FVC2002_DB3_B --itype 2 --out results [옵션]
+//   FpEvalCli --dll FpAlgo.dll --db data/FVC2002_DB3_B --itype 2 --out results [옵션]
 // 지난 평가에서 실패한 호출만 다시 실행 (같은 DB와 계획):
-//   fpeval --retry results/run_20261118_101500 [--retry-status timeout,crash,host,fail,mismatch] [옵션]
+//   FpEvalCli --retry results/run_20261118_101500 [--retry-status timeout,crash,host,fail,mismatch] [옵션]
 // 지난 평가의 리포트 다시 만들기:
-//   fpeval --load results/run_20261118_101500 [--report html,docx]
+//   FpEvalCli --load results/run_20261118_101500 [--report html,docx]
 //
 // 옵션:
 //   --preset fvc|all|knbtc       시험 규칙 묶음 (기본 fvc)

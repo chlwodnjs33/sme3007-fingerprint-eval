@@ -1,0 +1,41 @@
+﻿FpEval 지문인식 성능 평가 프로그램 1.0.0
+=========================================
+
+K-NBTC(KISA) 규격 지문인식 DLL을 지문 DB로 평가하고, 결과를 HTML / Word 리포트로 만드는 프로그램입니다.
+
+
+설치된 파일
+-----------
+  FpEval.exe            평가 프로그램 (화면)
+  FpEvalCli.exe         명령줄 평가 프로그램
+  AlgoHost32.exe        32-bit 알고리즘 DLL을 따로 실행하는 프로그램
+  AlgoHost64.exe        64-bit 알고리즘 DLL을 따로 실행하는 프로그램
+  algorithm\FpAlgo.dll  우리 팀의 지문인식 알고리즘 DLL (32-bit)
+  testdll\dummy_*.dll   일부러 오작동하는 시험용 DLL (선택 설치)
+
+
+사용 순서 (FpEval.exe)
+----------------------
+  1. 시험 설정   알고리즘 DLL, 지문 DB 폴더, 영상 종류(iType)를 고릅니다.
+                 처음 실행하면 algorithm\FpAlgo.dll 이 미리 골라져 있습니다.
+  2. 시험 규칙   등록 / 정상 비교 / 타인 비교를 어떻게 고를지 정하고 시험 계획을 만듭니다.
+  3. 실행       평가를 시작합니다. 중간에 멈추거나, 오류가 난 건만 다시 실행할 수 있습니다.
+  4. 결과       EER, FMR100, FMR1000, ZeroFMR 과 DET / 점수 분포 / ROC 그래프를 봅니다.
+  5. 리포트     HTML / Word 리포트와 그래프 파일(SVG, PDF, EMF)을 저장합니다.
+
+평가 결과는 기본으로 "문서\FpEval\results" 아래에 저장됩니다. 프로그램을 제거해도 결과는 지워지지 않습니다.
+
+
+명령줄 예
+---------
+  FpEvalCli --dll algorithm\FpAlgo.dll --db D:\FVC2002_DB3_B --itype 2 --out D:\results --preset fvc --workers 8
+  FpEvalCli --retry D:\results\run_xxx              (오류가 난 건만 다시 실행)
+  FpEvalCli --load D:\results\run_xxx --report html,docx
+
+
+알려진 사항
+-----------
+  - Windows 10 / 11 (64-bit)에서 동작합니다.
+  - 일부 백신 프로그램이 서명이 없는 새 실행 파일을 의심할 수 있습니다.
+    이때는 설치 폴더를 검사 예외로 등록해 주세요.
+  - 사용한 외부 라이브러리: THIRD_PARTY_NOTICES.txt

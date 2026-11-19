@@ -1,0 +1,17 @@
+﻿FpEval 지문인식 성능 평가 프로그램 - 사용한 외부 라이브러리
+================================================================
+
+1. Qt 6.8.3 (Qt Core, Qt Gui, Qt Widgets, Qt Svg, Qt Network 및 플러그인)
+   - 용도: 평가 프로그램의 화면(GUI)
+   - 출처: The Qt Company Ltd. 와 기여자들, https://www.qt.io
+   - 라이선스: GNU Lesser General Public License v3 (LGPLv3)
+     라이선스 원문: licenses\LGPL-3.0.txt, licenses\GPL-3.0.txt
+   - Qt는 수정하지 않은 공식 배포본을 동적 링크(Qt6*.dll)로 사용한다.
+     사용자는 같은 버전의 Qt DLL로 바꿔 넣어 실행할 수 있다.
+   - Qt 소스 코드: https://download.qt.io/archive/qt/6.8/6.8.3/
+
+2. Microsoft Visual C++ 런타임 (msvcp140*.dll, vcruntime140*.dll)
+   - Visual Studio 2022 의 재배포 가능 파일(Redistributable)로, 프로그램 폴더에 함께 넣었다.
+
+그 밖의 코드(지문인식 알고리즘, 평가 엔진, 그래프, HTML/Word 리포트 생성, ZIP 저장, SHA-256,
+영상 파일 읽기)는 팀이 직접 작성했다.

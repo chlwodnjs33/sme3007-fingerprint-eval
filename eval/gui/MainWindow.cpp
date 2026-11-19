@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -86,6 +87,7 @@ QWidget* MainWindow::buildSidebar() {
 }
 
 void MainWindow::captureScreens(const QString& dir, const QString& dll, const QString& db, int iType, bool autorun) {
+    QDir().mkpath(dir);  // 폴더가 없으면 처음 화면들이 저장되지 않는다
     if (!dll.isEmpty()) m_state->setDll(dll);
     if (!db.isEmpty()) m_state->setDatabase(db, fpe::NamingScheme::Auto);
     if (iType > 0) m_state->setIType(iType);

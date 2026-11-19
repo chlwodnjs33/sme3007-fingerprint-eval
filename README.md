@@ -62,7 +62,7 @@ K-NBTC 규격 지문 DLL을 테스트 DB로 평가하고 리포트(HTML / Word)�
 | `eval/core/` | 평가 엔진 `evalcore` (클래스마다 `.h` + `.cpp`): DB, 시험 규칙·계획, 알고리즘 워커, 평가 실행, 지표, 그래프(SVG/PDF/EMF), 리포트(HTML/Word) |
 | `eval/host/` | `AlgoHost32.exe` / `AlgoHost64.exe`: DLL을 별도 프로세스에서 실행 (충돌·시간초과 격리, 보호 영역으로 버퍼 초과 탐지) |
 | `eval/gui/` | Qt 6 GUI `FpEval.exe` |
-| `eval/cli/` | 명령줄 실행기 `fpeval.exe` |
+| `eval/cli/` | 명령줄 실행기 `FpEvalCli.exe` |
 | `eval/tests/` | 단위 테스트 `evaltests.exe`, 일부러 오작동하는 시험용 DLL (`dummy_*.dll`) |
 
 클래스 구조와 수업 내용(클래스, 상속, 가상 함수, 연산자 오버로딩, 템플릿, 예외 처리 …)이 코드의 어디에 쓰였는지는
@@ -80,4 +80,15 @@ build-x64/eval/Release/evaltests.exe                               # 단위 테�
 
 실행: `build-x64/eval/gui/Release/FpEval.exe`
 
-명령줄: `fpeval --dll FpAlgo.dll --db data/FVC2002_DB3_B --itype 2 --out results --preset fvc --workers 8`
+### 설치 파일 (Inno Setup 6)
+
+```powershell
+winget install JRSoftware.InnoSetup                                   # 처음 한 번
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1  # 빌드 → 테스트 → build-installer\FpEval-Setup-1.0.0.exe
+```
+
+설치 파일에는 FpEval / FpEvalCli / AlgoHost32·64, Qt·VC++ 런타임, 우리 알고리즘 `algorithm\FpAlgo.dll`,
+시험용 `testdll\dummy_*.dll`(선택), 사용 안내와 외부 라이브러리 고지가 들어간다.
+관리자 권한 없이 "현재 사용자만" 설치도 된다. 모든 exe/dll에는 버전 정보가 들어간다 (`cmake/VersionInfo.cmake`).
+
+명령줄: `FpEvalCli --dll FpAlgo.dll --db data/FVC2002_DB3_B --itype 2 --out results --preset fvc --workers 8`

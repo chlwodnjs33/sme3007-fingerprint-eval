@@ -1,5 +1,6 @@
 #include "AppState.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QSettings>
@@ -205,7 +206,9 @@ void AppState::loadSettings() {
     m_runSettings.extractTimeoutMs = s.value("extractTimeoutMs", m_runSettings.extractTimeoutMs).toInt();
     m_runSettings.compareTimeoutMs = s.value("compareTimeoutMs", m_runSettings.compareTimeoutMs).toInt();
     m_runSettings.scorePolicy = static_cast<fpe::ScorePolicy>(s.value("scorePolicy", static_cast<int>(m_runSettings.scorePolicy)).toInt());
-    const QString dll = s.value("dllPath").toString();
+    // 처음 실행이면 설치 폴더의 algorithm\FpAlgo.dll (우리 알고리즘)을 미리 골라 둔다
+    const QString bundledDll = QDir::toNativeSeparators(QCoreApplication::applicationDirPath() + "/algorithm/FpAlgo.dll");
+    const QString dll = s.value("dllPath", bundledDll).toString();
     const QString database = s.value("dbPath").toString();
     if (!dll.isEmpty() && QFile::exists(dll)) setDll(dll);
     if (!database.isEmpty() && QDir(database).exists())

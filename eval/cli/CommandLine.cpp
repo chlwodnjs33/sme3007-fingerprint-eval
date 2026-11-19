@@ -3,12 +3,12 @@
 using namespace fpe;
 
 const char* CommandLine::usage() {
-    return "usage: fpeval --dll <dll> --db <folder> --itype <n> --out <folder> [--preset fvc|all|knbtc]\n"
+    return "usage: FpEvalCli --dll <dll> --db <folder> --itype <n> --out <folder> [--preset fvc|all|knbtc]\n"
            "              [--plan <csv>] [--range a-b] [--seed <n>] [--workers <n>] [--timeout-extract <ms>]\n"
            "              [--timeout-compare <ms>] [--score-policy reject|round|accept]\n"
            "              [--templates <dir>] [--no-templates] [--report html,docx]\n"
-           "       fpeval --retry <run folder> [--retry-status timeout,crash,host,fail,mismatch] [--workers <n>] ...\n"
-           "       fpeval --load <run folder> [--report html,docx]\n";
+           "       FpEvalCli --retry <run folder> [--retry-status timeout,crash,host,fail,mismatch] [--workers <n>] ...\n"
+           "       FpEvalCli --load <run folder> [--report html,docx]\n";
 }
 
 CommandLine CommandLine::parse(const std::vector<std::string>& args) {

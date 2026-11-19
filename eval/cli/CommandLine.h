@@ -1,4 +1,4 @@
-// fpeval 명령줄 인자 해석.
+// FpEvalCli 명령줄 인자 해석.
 #pragma once
 #include <cstdint>
 #include <stdexcept>

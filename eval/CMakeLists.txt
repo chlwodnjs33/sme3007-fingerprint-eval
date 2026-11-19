@@ -1,7 +1,7 @@
 # 지문인식 알고리즘 평가 프로그램 (Windows, MSVC)
 #   evalcore  : 평가 엔진 라이브러리 (GUI와 명령줄 프로그램이 함께 사용)
 #   AlgoHost  : 알고리즘 DLL을 격리해서 실행하는 프로세스 (AlgoHost32.exe / AlgoHost64.exe)
-#   fpeval    : 명령줄 평가 프로그램
+#   FpEvalCli : 명령줄 평가 프로그램 (Windows는 파일 이름 대소문자를 구분하지 않으므로 GUI FpEval.exe와 다른 이름)
 #   evaltests : 단위 테스트
 #   FpEval    : Qt GUI 평가 프로그램 (gui/)
 # 평가 프로그램은 Qt 때문에 CRT를 동적 링크(/MD)하고, AlgoHost와 테스트 DLL은 정적 링크(/MT)해서
@@ -68,10 +68,13 @@ add_executable(AlgoHost
 target_include_directories(AlgoHost PRIVATE core/include)
 target_compile_definitions(AlgoHost PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 set_target_properties(AlgoHost PROPERTIES OUTPUT_NAME ${FPE_HOST_NAME})
+fp_add_version_info(AlgoHost FILE ${FPE_HOST_NAME}.exe PRODUCT "FpEval 지문인식 성능 평가"
+  DESCRIPTION "FpEval 알고리즘 실행 호스트 (DLL 격리 실행)")
 
-add_executable(fpeval cli/main.cpp cli/CommandLine.cpp)
-target_link_libraries(fpeval PRIVATE evalcore)
-set_target_properties(fpeval PROPERTIES MSVC_RUNTIME_LIBRARY ${FPE_DYNAMIC_CRT})
+add_executable(FpEvalCli cli/main.cpp cli/CommandLine.cpp)
+target_link_libraries(FpEvalCli PRIVATE evalcore)
+set_target_properties(FpEvalCli PROPERTIES MSVC_RUNTIME_LIBRARY ${FPE_DYNAMIC_CRT})
+fp_add_version_info(FpEvalCli FILE FpEvalCli.exe PRODUCT "FpEval 지문인식 성능 평가" DESCRIPTION "FpEval 명령줄 평가 프로그램")
 
 add_executable(evaltests tests/test_main.cpp)
 target_link_libraries(evaltests PRIVATE evalcore)
@@ -83,6 +86,8 @@ foreach(kind OK CRASH HANG EXIT FAIL BADSCORE PRECISION OVERFLOW GUARD OVERREAD)
   add_library(dummy_${lower} SHARED tests/dummy_algo.cpp)
   target_compile_definitions(dummy_${lower} PRIVATE DUMMY_${kind})
   set_target_properties(dummy_${lower} PROPERTIES PREFIX "" FOLDER "test-dlls")
+  fp_add_version_info(dummy_${lower} FILE dummy_${lower}.dll PRODUCT "FpEval 지문인식 성능 평가"
+    DESCRIPTION "FpEval 오류 감지 시험용 DLL (${kind})")
 endforeach()
 
 # Qt GUI (x64 전용, Qt 6 필요: -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64)

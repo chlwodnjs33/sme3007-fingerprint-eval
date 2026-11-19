@@ -12,8 +12,9 @@ add_executable(FpEval WIN32
   ResultsPage.h ResultsPage.cpp
   ReportPage.h ReportPage.cpp
   MainWindow.h MainWindow.cpp
-  app.rc
 )
+fp_add_version_info(FpEval FILE FpEval.exe PRODUCT "FpEval 지문인식 성능 평가"
+  DESCRIPTION "FpEval 지문인식 알고리즘 성능 평가 프로그램" ICON "${CMAKE_CURRENT_SOURCE_DIR}/FpEval.ico")
 target_link_libraries(FpEval PRIVATE evalcore Qt6::Widgets Qt6::Svg)
 set_target_properties(FpEval PROPERTIES MSVC_RUNTIME_LIBRARY ${FPE_DYNAMIC_CRT})
 

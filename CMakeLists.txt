@@ -1,5 +1,6 @@
 ﻿cmake_minimum_required(VERSION 3.20)
-project(FingerprintProject CXX)
+project(FingerprintProject VERSION 1.0.0 LANGUAGES CXX)
+include(cmake/VersionInfo.cmake)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,19 +52,25 @@ endif()
 add_library(FpAlgo SHARED algo/src/KisaApi.cpp)
 target_link_libraries(FpAlgo PRIVATE fpcore)
 set_target_properties(FpAlgo PROPERTIES PREFIX "")
+fp_add_version_info(FpAlgo FILE FpAlgo.dll PRODUCT "FpAlgo 지문인식 알고리즘"
+  DESCRIPTION "K-NBTC 규격 지문인식 알고리즘 DLL")
 
 # ---- Experiment bench ----
 add_executable(fpbench bench/fpbench.cpp bench/metrics.cpp bench/tiff.cpp)
 target_link_libraries(fpbench PRIVATE fpcore)
+fp_add_version_info(fpbench FILE fpbench.exe PRODUCT "FpAlgo 개발 도구" DESCRIPTION "지문 알고리즘 성능 벤치마크")
 
 add_executable(fpviz bench/fpviz.cpp bench/tiff.cpp)
 target_link_libraries(fpviz PRIVATE fpcore)
+fp_add_version_info(fpviz FILE fpviz.exe PRODUCT "FpAlgo 개발 도구" DESCRIPTION "지문 알고리즘 단계별 시각화")
 
 add_executable(fpcheck bench/fpcheck.cpp bench/tiff.cpp)
 target_link_libraries(fpcheck PRIVATE fpcore)
+fp_add_version_info(fpcheck FILE fpcheck.exe PRODUCT "FpAlgo 개발 도구" DESCRIPTION "지문 알고리즘 회전·이동 견고성 검사")
 
 if(WIN32)
   add_executable(dllcheck bench/dllcheck.cpp bench/tiff.cpp)
+  fp_add_version_info(dllcheck FILE dllcheck.exe PRODUCT "FpAlgo 개발 도구" DESCRIPTION "KISA DLL 인터페이스 호출 검사")
 endif()
 
 # ---- Evaluation program (Windows / MSVC only)
