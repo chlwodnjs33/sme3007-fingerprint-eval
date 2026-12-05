@@ -13,5 +13,12 @@
 2. Microsoft Visual C++ 런타임 (msvcp140*.dll, vcruntime140*.dll)
    - Visual Studio 2022 의 재배포 가능 파일(Redistributable)로, 프로그램 폴더에 함께 넣었다.
 
+3. Pretendard 1.3.9 (글꼴, Regular / SemiBold / Bold)
+   - 용도: 평가 프로그램 화면의 글꼴 (FpEval.exe 안에 들어 있다)
+   - 출처: Kil Hyung-jin, https://github.com/orioncactus/pretendard
+   - 라이선스: SIL Open Font License 1.1 (OFL)
+     라이선스 원문: licenses\Pretendard-OFL-1.1.txt
+   - 글꼴 파일은 수정하지 않았고, 글꼴만 따로 판매하지 않는다.
+
 그 밖의 코드(지문인식 알고리즘, 평가 엔진, 그래프, HTML/Word 리포트 생성, ZIP 저장, SHA-256,
-영상 파일 읽기)는 팀이 직접 작성했다.
+영상 파일 읽기)와 화면 아이콘은 팀이 직접 작성했다.
