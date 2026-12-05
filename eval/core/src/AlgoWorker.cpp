@@ -26,6 +26,38 @@ HANDLE evaluatorJob() {
     return job;
 }
 
+// 호스트 프로세스를 처음부터 Job 안에서 만든다 (Windows 10 이상: PROC_THREAD_ATTRIBUTE_JOB_LIST).
+// 만든 뒤에 AssignProcessToJobObject 로 넣으면, 그 사이에 평가 프로그램이 강제 종료될 때
+// 일시 정지된 호스트가 Job 밖에 남아 영원히 끝나지 않는다. 속성을 쓸 수 없을 때만 예전 방식으로 넣는다.
+bool createHostProcess(const std::wstring& exe, std::wstring& command, const std::wstring& directory, PROCESS_INFORMATION& info) {
+    HANDLE job = evaluatorJob();
+    SIZE_T bytes = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &bytes);
+    std::vector<uint8_t> buffer(bytes);
+    auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(buffer.data());
+    const bool initialized = job && bytes && InitializeProcThreadAttributeList(attributes, 1, 0, &bytes);
+    const bool inJob = initialized && UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &job, sizeof job, nullptr, nullptr);
+
+    auto create = [&](bool withJob) {
+        STARTUPINFOEXW startup{};
+        startup.StartupInfo.cb = sizeof startup;
+        startup.lpAttributeList = withJob ? attributes : nullptr;
+        const DWORD flags = CREATE_NO_WINDOW | CREATE_SUSPENDED | (withJob ? EXTENDED_STARTUPINFO_PRESENT : 0);
+        return CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, flags, nullptr, directory.c_str(),
+                              &startup.StartupInfo, &info) != FALSE;
+    };
+    const bool createdInJob = inJob && create(true);
+    const bool created = createdInJob || create(false);
+    const DWORD error = GetLastError();
+    if (initialized) DeleteProcThreadAttributeList(attributes);
+    if (!created) {
+        SetLastError(error);
+        return false;
+    }
+    if (!createdInJob && job) AssignProcessToJobObject(job, info.hProcess);
+    return true;
+}
+
 std::string exitCodeText(DWORD code) {
     switch (code) {
         case 0xC0000005: return "process terminated: access violation (0xC0000005)";
@@ -166,16 +198,11 @@ void AlgoWorker::start(int loadTimeoutMs) {
                                     1 << 20, 0, nullptr);
     if (m_host->pipe == INVALID_HANDLE_VALUE) throw fail("CreateNamedPipe failed (" + std::to_string(GetLastError()) + ")");
 
-    // 2) 호스트 프로세스를 띄운다 (창 없이, Job에 넣은 뒤 실행 시작)
+    // 2) 호스트 프로세스를 띄운다 (창 없이, Job 안에서 만든 뒤 실행 시작)
     std::wstring command = L"\"" + m_hostExe.wstring() + L"\" --pipe " + pipeName;
-    STARTUPINFOW startup{};
-    startup.cb = sizeof startup;
     PROCESS_INFORMATION info{};
-    const std::wstring hostDir = m_hostExe.parent_path().wstring();
-    if (!CreateProcessW(m_hostExe.wstring().c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED,
-                        nullptr, hostDir.c_str(), &startup, &info))
+    if (!createHostProcess(m_hostExe.wstring(), command, m_hostExe.parent_path().wstring(), info))
         throw fail("cannot start " + toUtf8(m_hostExe.filename()) + " (Win32 error " + std::to_string(GetLastError()) + ")");
-    if (HANDLE job = evaluatorJob()) AssignProcessToJobObject(job, info.hProcess);
     ResumeThread(info.hThread);
     CloseHandle(info.hThread);
     m_host->process = info.hProcess;
