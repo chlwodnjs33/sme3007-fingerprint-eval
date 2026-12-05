@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QFont>
 #include <QStyleFactory>
+#include <QStyleHints>
 
 #include "MainWindow.h"
 #include "Theme.h"
@@ -27,7 +28,11 @@ int main(int argc, char** argv) {
     // 자동 캡처는 설정을 따로 저장해 사용자의 마지막 경로를 덮어쓰지 않는다
     QApplication::setApplicationName(capture ? "FpEvalCapture" : "FpEval");
     QApplication::setApplicationVersion("1.0.0");
+    // Windows가 어두운 모드여도 밝은 화면으로 고정한다. 그렇지 않으면 Qt가 입력칸 · 체크 상자를 어둡게 그려
+    // 스타일시트의 밝은 카드 위에서 글자가 보이지 않는다.
+    QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
     QApplication::setStyle(QStyleFactory::create("Fusion"));
+    QApplication::setPalette(Theme::palette());
     QApplication::setFont(QFont("Malgun Gothic", 9));
     app.setStyleSheet(Theme::styleSheet());  // 화면 모양은 FpEval.qss 한 파일에 있다
 

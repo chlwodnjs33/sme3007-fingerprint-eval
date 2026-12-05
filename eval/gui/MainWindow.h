@@ -4,6 +4,7 @@
 #include <QStackedWidget>
 
 #include "AppState.h"
+#include "PageHeader.h"
 #include "StepList.h"
 
 class RunPage;
@@ -20,7 +21,7 @@ protected:
 
 private:
     QWidget* buildSidebar();
-    QWidget* wrapPage(QWidget* page);  // 여백 + 창이 작을 때 스크롤
+    QWidget* wrapPage(PageHeader* header, QWidget* page);  // 머리말 + 여백 + 창이 작을 때 스크롤
     void buildMenu();
     void fitToScreen();
     void updateStatus();
@@ -30,6 +31,7 @@ private:
     AppState* m_state;
     StepList* m_steps;
     QStackedWidget* m_pages;
+    QList<PageHeader*> m_headers;  // 단계마다 하나 (설명과 다음 단계 버튼)
     RunPage* m_runPage;
     int m_runPercent = -1;  // 실행 중 진행률 (실행 중이 아니면 -1)
 };

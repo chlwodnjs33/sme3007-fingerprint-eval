@@ -11,6 +11,7 @@
 #include <QVBoxLayout>
 
 #include "Card.h"
+#include "FieldHint.h"
 #include "Icons.h"
 #include "TextFormat.h"
 #include "Theme.h"
@@ -33,6 +34,7 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
 
     // ---- 시험 규칙
     auto* rulesCard = new Card(tr("시험 규칙"), this);
+    rulesCard->setDescription(tr("\"규칙 묶음\"에서 자주 쓰는 방식을 고르거나, 아래 항목을 직접 바꿉니다. 처음이면 FVC 프로토콜을 권장합니다."));
     auto* grid = new QGridLayout(rulesCard->body());
     grid->setContentsMargins(0, 0, 0, 0);
     grid->setHorizontalSpacing(10);
@@ -79,13 +81,16 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     grid->addWidget(m_enroll, row, 1);
     grid->addWidget(m_enrollIndices, row, 2);
     grid->addWidget(m_enrollK, row++, 3);
+    grid->addWidget(new FieldHint(tr("등록 템플릿(기준 지문)을 만들 영상을 고릅니다."), this), row++, 1, 1, 3);
     grid->addWidget(new QLabel(tr("본인 비교")), row, 0);
     grid->addWidget(m_genuine, row, 1);
     grid->addWidget(m_genuineK, row++, 3);
+    grid->addWidget(new FieldHint(tr("같은 손가락의 다른 영상과 비교 → 본인을 잘못 거부하는 비율(FNMR)을 잽니다."), this), row++, 1, 1, 3);
     grid->addWidget(new QLabel(tr("타인 비교")), row, 0);
     grid->addWidget(m_impostor, row, 1);
     grid->addWidget(m_impostorIndex, row, 2);
     grid->addWidget(m_impostorK, row++, 3);
+    grid->addWidget(new FieldHint(tr("다른 손가락의 영상과 비교 → 타인을 잘못 받아들이는 비율(FMR)을 잽니다."), this), row++, 1, 1, 3);
     grid->addWidget(m_symmetric, row++, 1, 1, 3);
     grid->addWidget(m_shuffle, row++, 1, 1, 3);
     auto* seedRow = new QHBoxLayout;
@@ -104,6 +109,7 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
 
     // ---- 계획 파일
     auto* fileCard = new Card(tr("계획 파일 (재현 · 부분 평가)"), this);
+    fileCard->setDescription(tr("같은 시험을 그대로 다시 하거나, 목록에 적은 쌍만 평가할 때 씁니다."));
     auto* fileLayout = new QVBoxLayout(fileCard->body());
     fileLayout->setContentsMargins(0, 0, 0, 0);
     auto* buttons = new QHBoxLayout;
@@ -127,6 +133,7 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
 
     // ---- 실행 순번 범위로 부분 평가
     auto* partialCard = new Card(tr("부분 평가 (실행 순번 범위)"), this);
+    partialCard->setDescription(tr("전체 비교 중 일부 순번만 실행합니다. 큰 시험을 나눠 돌리거나 빨리 시험해 볼 때 씁니다."));
     auto* partialLayout = new QHBoxLayout(partialCard->body());
     partialLayout->setContentsMargins(0, 0, 0, 0);
     m_partial = new QCheckBox(tr("비교 순번"), this);
@@ -150,6 +157,7 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
 
     // ---- 계획 미리보기
     auto* previewCard = new Card(tr("시험 계획"), this);
+    previewCard->setDescription(tr("이 규칙으로 실제로 실행될 비교 목록입니다 (실행 순서대로). 규칙을 바꾸면 바로 다시 만들어집니다."));
     auto* previewLayout = new QVBoxLayout(previewCard->body());
     previewLayout->setContentsMargins(0, 0, 0, 0);
     m_summary = new QLabel(this);

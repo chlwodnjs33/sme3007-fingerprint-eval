@@ -57,6 +57,16 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     m_errorTile = new MetricTile(tr("호출 오류"), this);
     m_verdictTile = new MetricTile(tr("K-NBTC 인증 기준"), this);
     for (MetricTile* tile : {m_eerTile, m_fmr100Tile, m_fmr1000Tile, m_failureTile, m_errorTile, m_verdictTile}) tiles->addWidget(tile, 1);
+    // 지표의 뜻: 카드에 마우스를 올리면 보인다 (발표 때 질문에 바로 답할 수 있게)
+    m_eerTile->setToolTip(tr("EER (동일 오류율): 본인을 거부하는 비율(FNMR)과 타인을 받아들이는 비율(FMR)이 같아지는 지점의 값. "
+                             "낮을수록 정확한 알고리즘입니다."));
+    m_fmr100Tile->setToolTip(tr("FMR100: 타인 수락률(FMR)을 1% 이하로 맞췄을 때의 본인 거부율(FNMR). 낮을수록 좋습니다."));
+    m_fmr1000Tile->setToolTip(tr("FMR1000: 타인 수락률(FMR)을 0.1% 이하로 맞췄을 때의 본인 거부율(FNMR). "
+                                 "타인 비교가 1,000회 이상이어야 의미가 있습니다."));
+    m_failureTile->setToolTip(tr("FTE: 등록 템플릿을 만들지 못한 비율.  FTA: 인식 템플릿을 만들지 못한 비율.\n"
+                                 "K-NBTC 기준으로 둘 다 5% 미만이어야 시험 결과가 유효합니다."));
+    m_errorTile->setToolTip(tr("알고리즘 함수를 부르다가 시간 초과 · 충돌 · 실패 반환 · 출력 불일치가 난 횟수. 자세한 내용은 \"오류 목록\" 탭."));
+    m_verdictTile->setToolTip(tr("K-NBTC 지문 인증 기준(EER ≤ 1%, FTE · FTA < 5%)과 비교한 판정."));
     tiles->setStretch(4, 2);  // 오류 요약은 글이 길다
     outer->addLayout(tiles);
 
@@ -65,6 +75,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
 
     // ---- 성능 지표 (명세: 특정 항목은 적용 수식 선택)
     auto* metricsCard = new Card(tr("성능 지표"), this);
+    metricsCard->setDescription(tr("명세의 모든 지표. 아래 두 계산 방법을 바꾸면 표와 위쪽 카드가 바로 다시 계산됩니다."));
     auto* metricsLayout = new QVBoxLayout(metricsCard->body());
     metricsLayout->setContentsMargins(0, 0, 0, 0);
     metricsLayout->addWidget(new MetricOptionsBox(m_state, this));  // 리포트 화면의 상자와 같은 값
@@ -92,6 +103,10 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     m_tabs->addTab(m_distribution, tr("점수 분포"));
     m_tabs->addTab(m_errorRates, tr("FMR / FNMR"));
     m_tabs->addTab(m_roc, tr("ROC"));
+    m_tabs->setTabToolTip(0, tr("임계값을 바꿀 때 FMR과 FNMR이 어떻게 맞바뀌는지. 곡선이 왼쪽 아래에 가까울수록 정확합니다."));
+    m_tabs->setTabToolTip(1, tr("본인 비교(파랑)와 타인 비교(주황) 점수의 분포. 두 산이 멀리 떨어질수록 구분을 잘합니다."));
+    m_tabs->setTabToolTip(2, tr("임계값 t에 따른 FMR(실선)과 FNMR(점선). 두 선이 만나는 곳이 EER입니다."));
+    m_tabs->setTabToolTip(3, tr("타인 수락률(FMR)에 따른 본인 수락률(1 - FNMR). 위쪽에 붙을수록 좋습니다."));
     auto* failurePage = new QWidget(this);
     auto* failureLayout = new QVBoxLayout(failurePage);
     failureLayout->setContentsMargins(6, 6, 6, 6);
@@ -112,6 +127,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     failureLayout->addWidget(m_failureFilter);
     failureLayout->addWidget(m_failures, 1);
     m_tabs->addTab(failurePage, tr("오류 목록"));
+    m_tabs->setTabToolTip(4, tr("실패하거나 이상하게 동작한 호출 하나하나와 그렇게 판단한 근거"));
     body->addWidget(m_tabs, 7);  // 그래프가 작으면 눈금 글자를 읽기 어렵다
     outer->addLayout(body, 1);
 

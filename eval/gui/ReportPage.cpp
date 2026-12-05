@@ -26,6 +26,7 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
 
     // ---- 리포트 항목 (명세: 성능 리포트 항목 선택, 항목별 on/off)
     auto* itemCard = new Card(tr("리포트 항목"), this);
+    itemCard->setDescription(tr("리포트에 넣을 지표와 그래프를 고릅니다. 끈 항목은 문서에서 빠집니다."));
     auto* grid = new QGridLayout(itemCard->body());
     grid->setContentsMargins(0, 0, 0, 0);
     struct Definition {
@@ -85,6 +86,7 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
 
     // ---- 형식과 출력
     auto* formatCard = new Card(tr("형식 및 출력"), this);
+    formatCard->setDescription(tr("만들 문서 형식과 제목, 저장 위치를 정합니다."));
     auto* form = new QFormLayout(formatCard->body());
     form->setContentsMargins(0, 0, 0, 0);
     m_html = new QCheckBox(tr("HTML (그래프 내장, 브라우저로 열람)"), this);
@@ -125,6 +127,7 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
 
     // ---- 만들어진 파일
     auto* outputCard = new Card(tr("생성된 파일"), this);
+    outputCard->setDescription(tr("\"리포트 만들기\"를 누르면 여기에 파일이 나옵니다. 두 번 클릭하면 열립니다."));
     auto* outputLayout = new QVBoxLayout(outputCard->body());
     outputLayout->setContentsMargins(0, 0, 0, 0);
     auto* buttons = new QHBoxLayout;

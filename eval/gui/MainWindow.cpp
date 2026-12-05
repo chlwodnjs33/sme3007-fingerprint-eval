@@ -39,9 +39,42 @@ MainWindow::MainWindow() : m_state(new AppState(this)) {
     m_pages = new QStackedWidget(this);
     m_pages->setObjectName("pages");
     m_runPage = new RunPage(m_state, this);
-    for (QWidget* page : std::initializer_list<QWidget*>{new SetupPage(m_state, this), new RulesPage(m_state, this), m_runPage,
-                                                        new ResultsPage(m_state, this), new ReportPage(m_state, this)})
-        m_pages->addWidget(wrapPage(page));
+    // 단계마다 머리말: 이 단계에서 무엇을 하는지 처음 쓰는 사람도 알 수 있게 쉬운 말로 적는다
+    struct Step {
+        QString title, description, next;
+        QWidget* page;
+    };
+    const Step steps[] = {
+        {tr("시험 설정"),
+         tr("평가할 지문인식 알고리즘(DLL)과 지문 영상 DB를 고릅니다. FpEval은 이 DLL의 KISA_Enroll · KISA_Attempt · "
+            "KISA_Compare 함수를 직접 불러 지문을 등록하고 서로 비교한 뒤, 알고리즘이 얼마나 정확한지와 "
+            "오류 없이 동작하는지를 측정합니다."),
+         tr("다음: 시험 규칙"), new SetupPage(m_state, this)},
+        {tr("시험 규칙"),
+         tr("어떤 영상을 등록하고 어떤 영상끼리 비교할지 정합니다. 같은 손가락끼리의 본인 비교로는 본인을 잘못 거부하는 "
+            "비율(FNMR)을, 다른 손가락끼리의 타인 비교로는 타인을 잘못 받아들이는 비율(FMR)을 잽니다. "
+            "실제로 실행될 비교 목록은 오른쪽에서 확인합니다."),
+         tr("다음: 실행"), new RulesPage(m_state, this)},
+        {tr("실행"),
+         tr("계획한 등록과 비교를 실제로 실행합니다. 알고리즘은 별도 프로세스에서 돌기 때문에 멈추거나 죽어도 평가는 "
+            "계속되고, 그 호출은 시간 초과 · 충돌 · 출력 불일치로 기록됩니다. 실행 중에는 언제든 강제 종료할 수 있습니다."),
+         tr("다음: 결과 보기"), m_runPage},
+        {tr("결과"),
+         tr("비교 점수로 오류율을 계산한 결과입니다. EER은 본인 거부율과 타인 수락률이 같아지는 지점의 값으로, "
+            "낮을수록 정확한 알고리즘입니다. 위쪽 카드에 마우스를 올리면 각 지표의 뜻이 나옵니다."),
+         tr("다음: 리포트 만들기"), new ResultsPage(m_state, this)},
+        {tr("리포트"),
+         tr("결과를 HTML · Word 문서로 정리하고, 그래프를 SVG · PDF · EMF 벡터 파일로 따로 저장합니다. "
+            "넣을 항목과 적용할 수식을 고른 뒤 \"리포트 만들기\"를 누르세요."),
+         QString(), new ReportPage(m_state, this)},
+    };
+    const int stepCount = static_cast<int>(std::size(steps));
+    for (int i = 0; i < stepCount; ++i) {
+        auto* header = new PageHeader(i + 1, stepCount, steps[i].title, steps[i].description, steps[i].next, this);
+        connect(header, &PageHeader::nextRequested, this, [this, i] { m_steps->setCurrentRow(i + 1); });
+        m_headers.push_back(header);
+        m_pages->addWidget(wrapPage(header, steps[i].page));
+    }
     layout->addWidget(buildSidebar());
     layout->addWidget(m_pages, 1);
     setCentralWidget(central);
@@ -70,7 +103,7 @@ MainWindow::MainWindow() : m_state(new AppState(this)) {
     fitToScreen();
 }
 
-QWidget* MainWindow::wrapPage(QWidget* page) {
+QWidget* MainWindow::wrapPage(PageHeader* header, QWidget* page) {
     // 창이 페이지보다 작으면(작은 노트북, 프로젝터) 잘리지 않고 스크롤된다
     auto* scroll = new QScrollArea(this);
     scroll->setObjectName("pageScroll");
@@ -79,7 +112,9 @@ QWidget* MainWindow::wrapPage(QWidget* page) {
     auto* wrapper = new QWidget(scroll);
     auto* wrapperLayout = new QVBoxLayout(wrapper);
     wrapperLayout->setContentsMargins(22, 18, 22, 18);
-    wrapperLayout->addWidget(page);
+    wrapperLayout->setSpacing(14);
+    wrapperLayout->addWidget(header);
+    wrapperLayout->addWidget(page, 1);
     wrapper->setMinimumSize(980, 600);
     scroll->setWidget(wrapper);
     return scroll;
@@ -138,12 +173,16 @@ void MainWindow::updateSteps() {
     else if (!db) setup = tr("테스트 DB를 고르세요");
     else setup = tr("%1 · DB %2장").arg(QFileInfo(dll.path).fileName()).arg(db->samples().size());
     m_steps->setStep(kSetup, running ? State::Locked : (dll.ok && db ? State::Done : State::Pending), setup);
+    m_headers[kSetup]->setNextEnabled(dll.ok && db != nullptr, tr("알고리즘 DLL과 테스트 DB를 먼저 고르세요."));
 
     // 2. 시험 규칙
     const QString rules = plan && !plan->comparisons.empty()
                               ? tr("비교 %1회 · 시드 %2").arg(TextFormat::count(plan->comparisons.size())).arg(plan->seed)
                               : tr("DB를 고르면 계획이 생깁니다");
     m_steps->setStep(kRules, running ? State::Locked : (plan && !plan->comparisons.empty() ? State::Done : State::Pending), rules);
+    m_headers[kRules]->setNextEnabled(plan && !plan->comparisons.empty(), tr("비교할 쌍이 있어야 실행할 수 있습니다."));
+    m_headers[kRun]->setNextEnabled(result.valid() && !running, tr("평가가 끝나면 결과를 볼 수 있습니다."));
+    m_headers[kResults]->setNextEnabled(result.valid(), tr("평가 결과가 있어야 리포트를 만들 수 있습니다."));
 
     // 3. 실행
     QString run = tr("평가 시작 전");

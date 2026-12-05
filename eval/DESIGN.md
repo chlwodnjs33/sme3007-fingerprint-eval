@@ -88,8 +88,9 @@
 | | `MainWindow`, `StepList`, `StepDelegate` | 메인 창과 왼쪽 단계 표시 (완료·진행 중·잠김) |
 | | `SetupPage`, `RulesPage`, `RunPage`, `ResultsPage`, `ReportPage` | 다섯 단계 화면 |
 | | `EvaluationThread`, `DatabaseLoader` | 평가 실행, DB 읽기·해시 계산 (작업 스레드) |
-| | `Theme`, `Icons`, `TextFormat` | 색·QSS(`FpEval.qss`), 아이콘, 글자 서식 (static 멤버만 있는 클래스) |
+| | `Theme`, `Icons`, `TextFormat` | 색·QSS(`FpEval.qss`)·밝은 팔레트(Windows 어두운 모드에서도 같은 화면), 아이콘, 글자 서식 (static 멤버만 있는 클래스) |
 | | `Card`, `StatusLabel`, `MetricTile`, `MetricOptionsBox`, `PathEdit`, `ChartView` | 공통 위젯 |
+| | `PageHeader`, `FieldHint` (← `StatusLabel` 상속) | 단계 머리말(무엇을 하는 단계인지, 다음 단계 버튼)과 입력칸 설명 |
 | CLI | `CommandLine`, `UsageError` | 명령줄 해석 |
 
 ### 주요 상속 구조

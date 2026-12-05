@@ -9,7 +9,7 @@
 
 class Icons {
 public:
-    enum class Kind { Play, Stop, Folder, Check, Retry, Save, Load, Document };
+    enum class Kind { Play, Stop, Folder, Check, Retry, Save, Load, Document, Next };
 
     Icons() = delete;
     // color를 주지 않으면 본문 글자색. 비활성 버튼에서는 Qt가 아이콘을 자동으로 흐리게 그린다.

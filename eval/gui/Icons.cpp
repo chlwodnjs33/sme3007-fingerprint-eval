@@ -74,6 +74,10 @@ void draw(QPainter& p, Icons::Kind kind, const QColor& color) {
             p.drawLine(QPointF(9, 16), QPointF(16, 16));
             break;
         }
+        case Icons::Kind::Next:  // 다음 단계 (오른쪽 화살표)
+            p.drawLine(QPointF(5, 12), QPointF(19, 12));
+            p.drawPolyline(QPolygonF({QPointF(13, 6), QPointF(19, 12), QPointF(13, 18)}));
+            break;
     }
 }
 }  // namespace

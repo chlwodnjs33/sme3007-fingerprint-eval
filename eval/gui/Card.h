@@ -10,8 +10,11 @@ class Card : public QFrame {
 public:
     explicit Card(const QString& title, QWidget* parent = nullptr);
     QWidget* body() const { return m_body; }
+    // 제목 아래 한 줄 설명: 이 카드에서 무엇을 정하는지 (처음 쓰는 사람을 위해)
+    void setDescription(const QString& text);
 
 private:
     QLabel* m_title;
+    QLabel* m_description = nullptr;
     QWidget* m_body;
 };

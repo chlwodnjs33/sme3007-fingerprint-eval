@@ -7,6 +7,7 @@
 // [static 멤버 함수만 있는 클래스] 상태가 없으므로 객체를 만들지 않고 Theme::color(...) 처럼 쓴다.
 #pragma once
 #include <QColor>
+#include <QPalette>
 #include <QString>
 
 class Theme {
@@ -34,4 +35,7 @@ public:
     static QColor color(Role role);
     static QString hex(Role role) { return color(role).name(); }
     static QString styleSheet();  // FpEval.qss를 읽어 @색이름을 실제 색으로 바꾼 문자열
+    // 입력칸·체크 상자·비활성 상태처럼 스타일시트가 다루지 않는 부분의 색.
+    // Windows가 어두운 모드여도 같은 밝은 화면이 되도록 프로그램 시작 때 QApplication::setPalette()로 적용한다.
+    static QPalette palette();
 };

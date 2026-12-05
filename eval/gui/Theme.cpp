@@ -44,3 +44,35 @@ QString Theme::styleSheet() {
     for (const Entry& e : kPalette) text.replace(QString("@") + e.name, e.value);
     return text;
 }
+
+QPalette Theme::palette() {
+    QPalette p;
+    const QColor surface = color(Role::Surface), card = color(Role::Card), text = color(Role::Text), muted = color(Role::Muted);
+    const QColor line = color(Role::Line), accent = color(Role::Accent);
+    // 모든 상태(활성 / 비활성 창)에 같은 색
+    p.setColor(QPalette::Window, surface);
+    p.setColor(QPalette::WindowText, text);
+    p.setColor(QPalette::Base, card);  // 입력칸, 표, 체크 상자 바탕
+    p.setColor(QPalette::AlternateBase, surface);
+    p.setColor(QPalette::Text, text);
+    p.setColor(QPalette::PlaceholderText, muted);
+    p.setColor(QPalette::Button, card);
+    p.setColor(QPalette::ButtonText, text);
+    p.setColor(QPalette::BrightText, card);
+    p.setColor(QPalette::Highlight, accent);  // 선택 영역, 체크 표시
+    p.setColor(QPalette::HighlightedText, card);
+    p.setColor(QPalette::ToolTipBase, card);
+    p.setColor(QPalette::ToolTipText, text);
+    p.setColor(QPalette::Link, accent);
+    p.setColor(QPalette::Light, card);
+    p.setColor(QPalette::Midlight, surface);
+    p.setColor(QPalette::Mid, line);
+    p.setColor(QPalette::Dark, line.darker(120));
+    p.setColor(QPalette::Shadow, line.darker(160));
+    // 비활성(실행 중 잠긴 입력칸 등): 회색 바탕에 읽을 수 있는 회색 글자
+    p.setColor(QPalette::Disabled, QPalette::Base, surface);
+    p.setColor(QPalette::Disabled, QPalette::Button, surface);
+    for (QPalette::ColorRole role : {QPalette::Text, QPalette::WindowText, QPalette::ButtonText}) p.setColor(QPalette::Disabled, role, muted);
+    p.setColor(QPalette::Disabled, QPalette::Highlight, muted);
+    return p;
+}

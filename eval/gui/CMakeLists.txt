@@ -12,6 +12,8 @@ add_executable(FpEval WIN32
   PathEdit.h PathEdit.cpp
   ChartView.h ChartView.cpp
   Card.h Card.cpp
+  FieldHint.h FieldHint.cpp
+  PageHeader.h PageHeader.cpp
   StatusLabel.h StatusLabel.cpp
   MetricTile.h MetricTile.cpp
   StepDelegate.h StepDelegate.cpp

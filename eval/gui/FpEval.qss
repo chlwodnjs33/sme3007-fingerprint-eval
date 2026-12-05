@@ -54,3 +54,12 @@ QHeaderView::section { background: @surface; border: none; border-bottom: 1px so
 QTabWidget::pane { border: 1px solid @line; background: @card; border-radius: 6px; }
 QTabBar::tab { padding: 7px 16px; }
 QTabBar::tab:selected { font-weight: 600; color: @accent; }
+
+/* ---- 단계 머리말: 몇 번째 단계인지, 무엇을 하는지 */
+#pageStep { color: @accent; font-weight: 600; }
+#pageTitle { font-size: 22px; font-weight: 700; }
+#pageDesc { font-size: 13px; color: @text; }
+
+/* ---- 카드 설명과 입력칸 아래 설명: 보조 글자 */
+#cardDesc { color: @muted; padding-bottom: 2px; }
+#fieldHint { color: @muted; font-size: 11px; padding-bottom: 4px; }

@@ -11,6 +11,7 @@
 #include <thread>
 
 #include "Card.h"
+#include "FieldHint.h"
 #include "eval/StatusCounts.h"
 #include "Icons.h"
 #include "TextFormat.h"
@@ -26,11 +27,12 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
 
     // ---- 실행 설정
     auto* settingsCard = new Card(tr("실행 설정"), this);
+    settingsCard->setDescription(tr("알고리즘을 어떻게 돌릴지 정합니다. 기본값 그대로 실행해도 됩니다."));
     auto* settingsForm = new QFormLayout(settingsCard->body());
     settingsForm->setContentsMargins(0, 0, 0, 0);
     m_workers = new QSpinBox(this);
     m_workers->setRange(1, 64);
-    m_workers->setSuffix(tr(" 개 프로세스"));
+    m_workers->setSuffix(tr("개 프로세스"));
     m_workers->setToolTip(tr("동시에 실행할 알고리즘 프로세스 수 (CPU 코어 %1개)").arg(std::thread::hardware_concurrency()));
     m_extractTimeout = new QSpinBox(this);
     m_compareTimeout = new QSpinBox(this);
@@ -45,16 +47,24 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
     m_scorePolicy->addItem(tr("반환값 그대로 사용"), static_cast<int>(fpe::ScorePolicy::AcceptAsIs));
     m_saveTemplates = new QCheckBox(tr("알고리즘 생성물(템플릿)을 파일로 저장"), this);
     settingsForm->addRow(tr("병렬 수행"), m_workers);
+    settingsForm->addRow(QString(), new FieldHint(tr("알고리즘을 동시에 몇 개 띄울지. 많을수록 빨리 끝납니다 (이 PC의 CPU 코어 %1개).")
+                                                      .arg(std::thread::hardware_concurrency()), this));
     m_extractTimeout->setToolTip(tr("KISA_Enroll(등록) · KISA_Attempt(인식) 한 번에 허용하는 시간. 넘으면 시간 초과로 처리하고 프로세스를 다시 띄웁니다."));
     m_compareTimeout->setToolTip(tr("KISA_Compare(비교) 한 번에 허용하는 시간"));
     settingsForm->addRow(tr("템플릿 추출 제한 시간"), m_extractTimeout);
+    settingsForm->addRow(QString(), new FieldHint(tr("지문 영상 한 장에서 템플릿을 만드는 데 허용하는 시간. 넘으면 시간 초과로 기록하고 "
+                                                     "알고리즘 프로세스를 새로 띄웁니다."), this));
     settingsForm->addRow(tr("비교 제한 시간"), m_compareTimeout);
+    settingsForm->addRow(QString(), new FieldHint(tr("템플릿 두 개를 비교해 점수를 내는 데 허용하는 시간."), this));
     settingsForm->addRow(tr("점수 검증"), m_scorePolicy);
+    settingsForm->addRow(QString(), new FieldHint(tr("규격상 점수는 0 ~ 1, 소수 셋째 자리까지입니다. 더 정밀한 점수를 어떻게 처리할지 고릅니다."), this));
     settingsForm->addRow(QString(), m_saveTemplates);
+    settingsForm->addRow(QString(), new FieldHint(tr("켜면 알고리즘이 만든 템플릿을 저장 폴더에 파일로 남깁니다."), this));
     top->addWidget(settingsCard, 3);
 
     // ---- 실행 제어와 진행 상황
     auto* controlCard = new Card(tr("실행"), this);
+    controlCard->setDescription(tr("\"사전 점검\"은 DLL · DB · 계획을 미리 확인합니다. \"평가 시작\"을 누르면 진행률과 오류 수가 실시간으로 보입니다."));
     auto* controlLayout = new QVBoxLayout(controlCard->body());
     controlLayout->setContentsMargins(0, 0, 0, 0);
     m_ready = new StatusLabel(this);
@@ -95,6 +105,7 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
 
     // ---- 직전 평가의 오류 건만 재수행
     auto* retryCard = new Card(tr("오류 건만 재수행 (직전 평가 결과 기준)"), this);
+    retryCard->setDescription(tr("직전 평가에서 실패한 호출만 다시 실행합니다. 성공한 결과는 그대로 쓰고 새 결과 폴더를 만듭니다."));
     auto* retryLayout = new QHBoxLayout(retryCard->body());
     retryLayout->setContentsMargins(0, 0, 0, 0);
     for (fpe::CallStatus status : {fpe::CallStatus::Timeout, fpe::CallStatus::Crash, fpe::CallStatus::HostError, fpe::CallStatus::Fail,
@@ -114,12 +125,14 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
 
     // ---- 이벤트 로그
     auto* logCard = new Card(tr("이벤트 로그"), this);
+    logCard->setDescription(tr("실행 중에 일어난 일(시작, 프로세스 재시작, 오류)이 시간 순서로 기록됩니다. 파일로도 logs\\events.log에 남습니다."));
     auto* logLayout = new QVBoxLayout(logCard->body());
     logLayout->setContentsMargins(0, 0, 0, 0);
     m_log = new QPlainTextEdit(this);
     m_log->setReadOnly(true);
     m_log->setMaximumBlockCount(5000);
     m_log->setObjectName("log");
+    m_log->setPlaceholderText(tr("평가를 시작하면 여기에 진행 상황이 기록됩니다."));
     logLayout->addWidget(m_log);
     outer->addWidget(logCard, 1);
 
