@@ -1,4 +1,5 @@
 // 평가 엔진 단위 테스트: 지표(손으로 계산한 값과 비교), 시험 규칙, 파일 형식, 예외 처리.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -12,12 +13,20 @@
 #include "eval/EerEstimator.h"
 #include "eval/Errors.h"
 #include "eval/ImageReader.h"
+#include "eval/ImpostorNone.h"
+#include "eval/ImpostorSelectedImpression.h"
 #include "eval/IniFile.h"
+#include "eval/KoreanMessageTranslator.h"
 #include "eval/MetricsCalculator.h"
 #include "eval/PlanFile.h"
 #include "eval/PlanGenerator.h"
 #include "eval/Protocol.h"
+#include "eval/RawReader.h"
+#include "eval/ReportDocument.h"
 #include "eval/Sha256.h"
+#include "eval/StatusCounts.h"
+#include "eval/TextMarkup.h"
+#include "eval/TiffReader.h"
 #include "eval/ZipWriter.h"
 
 using namespace fpe;
@@ -166,6 +175,94 @@ void testFmr100() {
     NEAR(m.zeroFmr.value, 0.5);
 }
 
+void testFvcFirstBranch() {
+    // 명세 p8의 첫 번째 경우: FNMR(t1) + FMR(t1) <= FNMR(t2) + FMR(t2) 이면 [EER_low, EER_high] = [FNMR(t1), FMR(t1)]
+    // 본인 {.2 .6 .6 .9}, 타인 {.1 .65}. FNMR(t) = 본인 < t 의 비율, FMR(t) = 타인 >= t 의 비율
+    //   t:     .1   .2   .6   .65  .9
+    //   FMR:   1    1/2  1/2  1/2  0
+    //   FNMR:  0    0    1/4  3/4  3/4
+    // t1 = .6 (FNMR <= FMR 인 가장 큰 t), t2 = .65 (FNMR >= FMR 인 가장 작은 t)
+    // 합: t1 → 1/4 + 1/2 = 3/4,  t2 → 3/4 + 1/2 = 5/4  → 첫 번째 경우: [1/4, 1/2], EER = 3/8
+    const Metrics m = MetricsCalculator().compute(attempts({0.2, 0.6, 0.6, 0.9}, {0.1, 0.65}), counts(6, 0, 6, 0));
+    CHECK(!m.eer.exact);
+    NEAR(m.eer.t1, 0.6);
+    NEAR(m.eer.t2, 0.65);
+    NEAR(m.eer.low, 0.25);
+    NEAR(m.eer.high, 0.5);
+    NEAR(m.eer.eer, 0.375);
+    // 같은 곡선에서 보간 방법: d(.6) = 1/4 - 1/2 = -1/4, d(.65) = 3/4 - 1/2 = 1/4 → 가운데에서 FMR = FNMR = 1/2
+    MetricOptions o;
+    o.eerMethod = MetricOptions::EerMethod::Interpolated;
+    NEAR(MetricsCalculator(o).compute(attempts({0.2, 0.6, 0.6, 0.9}, {0.1, 0.65}), counts(6, 0, 6, 0)).eer.eer, 0.5);
+}
+
+void testFmr1000() {
+    // 타인 2000개: 점수 0.0000, 0.0001, ..., 0.1999. FMR(t) = (타인 >= t 의 수) / 2000
+    //   FMR <= 1 %   → 타인 20개 이하  → t >= 0.1980 (0.1980 ~ 0.1999 의 20개)
+    //   FMR <= 0.1 % → 타인 2개 이하   → t >= 0.1998 (0.1998, 0.1999)
+    //   FMR <= 0.01 % → 타인 0개 (1/2000 = 0.05 % 이므로) → t > 0.1999, 다음 임계값은 본인 0.5
+    // 본인 {.1985 .5 .6 .7}:
+    //   FMR100  : t = .1980 에서 본인 < t 없음      → 0
+    //   FMR1000 : t = .1998 에서 본인 < t 는 .1985  → 1/4
+    //   FMR10000: t = .5    에서 본인 < t 는 .1985  → 1/4
+    std::vector<ScoredAttempt> v;
+    for (int i = 0; i < 2000; ++i) v.push_back({false, AttemptOutcome::Ok, i / 10000.0});
+    for (double s : {0.1985, 0.5, 0.6, 0.7}) v.push_back({true, AttemptOutcome::Ok, s});
+    const Metrics m = MetricsCalculator().compute(v, TemplateCounts{});
+    NEAR(m.fmr100.value, 0.0);
+    NEAR(m.fmr100.threshold, 1980 / 10000.0);
+    NEAR(m.fmr1000.value, 0.25);
+    NEAR(m.fmr1000.threshold, 1998 / 10000.0);
+    NEAR(m.fmr10000.value, 0.25);
+    NEAR(m.fmr10000.threshold, 0.5);
+}
+
+// ================================================================== 리포트 도우미
+void testTextMarkup() {
+    const std::vector<TextMarkup::Span> spans = TextMarkup::parse("N_{G,MF} / N_{G}");
+    CHECK(spans.size() == 4);
+    CHECK(spans[0].text == "N" && !spans[0].subscript);
+    CHECK(spans[1].text == "G,MF" && spans[1].subscript);
+    CHECK(spans[2].text == " / N" && !spans[2].subscript);
+    CHECK(spans[3].text == "G" && spans[3].subscript);
+    CHECK(TextMarkup::toHtml("N_{EF} < 5 %") == "N<sub>EF</sub> &lt; 5 %");
+    CHECK(TextMarkup::toPlain("REJ_{genuine}") == "REJ_genuine");
+    CHECK(TextMarkup::toPlain("max{t | x}") == "max{t | x}");  // 밑줄 없는 중괄호는 그대로
+    CHECK(TextMarkup::toPlain("a_{b") == "a_{b");              // 닫히지 않은 표기도 그대로
+    CHECK(TextMarkup::parse("").empty());
+}
+
+void testStatusCounts() {
+    Plan plan;
+    plan.enrollSamples = {0, 1, 2};
+    plan.probeSamples = {0};
+    plan.comparisons = {{0, 1, false}, {1, 0, false}, {2, 0, false}};
+    RunResult run;
+    run.enrolls.resize(4);  // 영상 3번은 계획에 없다 (세지 않는다)
+    run.attempts.resize(4);
+    run.compares.resize(3);
+    const CallStatus enrollStatus[] = {CallStatus::Ok, CallStatus::Timeout, CallStatus::Fail, CallStatus::Crash};
+    for (int i = 0; i < 4; ++i) run.enrolls[i].done = true, run.enrolls[i].status = enrollStatus[i];
+    run.attempts[0].done = true, run.attempts[0].status = CallStatus::ReadError;
+    run.compares[0].done = true, run.compares[0].status = CallStatus::Ok;
+    run.compares[1].done = true, run.compares[1].status = CallStatus::Skipped;
+    // compares[2]는 아직 판정 전 (done = false)
+    const StatusCounts s = StatusCounts::from(plan, run);
+    using F = StatusCounts::Function;
+    CHECK(s.calls() == 6 && s.calls(F::Enroll) == 3 && s.calls(F::Compare) == 2);
+    CHECK(s.count(F::Enroll, CallStatus::Crash) == 0);  // 계획 밖 영상
+    CHECK(s.total(CallStatus::Ok) == 2 && s.problems() == 1);
+    CHECK(s.describe(F::Enroll) == "시간 초과 1, 실패 반환 1");  // 심각한 것부터
+    CHECK(s.describe(F::Attempt) == "영상 읽기 실패 1");
+    CHECK(s.describe() == "시간 초과 1, 영상 읽기 실패 1, 실패 반환 1, 미수행 1");
+    CHECK(StatusCounts::from(Plan{}, RunResult{}).describe().empty());
+    // 리포트 표의 판정 색
+    CHECK(ReportDocument::toneOf("통과") == ReportDocument::Tone::Good);
+    CHECK(ReportDocument::toneOf("결과 무효") == ReportDocument::Tone::Bad);
+    CHECK(ReportDocument::toneOf("시간 초과 (TIMEOUT)") == ReportDocument::Tone::Bad);
+    CHECK(ReportDocument::toneOf("실패 반환 (FAIL)") == ReportDocument::Tone::None);
+}
+
 // ================================================================== 시험 계획
 fs::path makeTestDatabase() {
     // 손가락 4개 x 영상 3장 (계획 만들기에는 파일 내용이 필요 없다)
@@ -222,6 +319,25 @@ void testPlanRules() {
     writeTextFile(dir / "pairs.csv", "101_1,101_2\n101_1,102_3\n");
     const Plan p = PlanFile::load(db, dir / "pairs.csv");
     CHECK(p.comparisons.size() == 2 && p.genuineCount() == 1);
+
+    // seed 줄이 없는 비교쌍 목록은 파일 순서(정렬된 순서)대로 실행하지 않고 seed로 섞는다. 같은 seed면 같은 순서.
+    std::vector<Comparison> sortedPairs = all.comparisons;
+    std::sort(sortedPairs.begin(), sortedPairs.end(),
+              [](const Comparison& x, const Comparison& y) { return x.enroll != y.enroll ? x.enroll < y.enroll : x.probe < y.probe; });
+    std::string sortedText;
+    for (const Comparison& pair : sortedPairs) sortedText += db.sample(pair.enroll).id + "," + db.sample(pair.probe).id + "\n";
+    writeTextFile(dir / "sorted.csv", sortedText);
+    const Plan x = PlanFile::load(db, dir / "sorted.csv", false, 7), y = PlanFile::load(db, dir / "sorted.csv", false, 7);
+    CHECK(x.comparisons.size() == sortedPairs.size() && x.seed == 7);
+    CHECK(sameOrder(x, y));
+    bool fileOrder = true;
+    for (size_t i = 0; i < sortedPairs.size(); ++i)
+        fileOrder = fileOrder && x.comparisons[i].enroll == sortedPairs[i].enroll && x.comparisons[i].probe == sortedPairs[i].probe;
+    CHECK(!fileOrder);
+    CHECK(!sameOrder(x, PlanFile::load(db, dir / "sorted.csv", false, 8)));
+    // 섞은 계획을 저장하면 seed 줄이 생기므로, 다시 불러올 때는 다른 seed를 줘도 순서가 그대로 재현된다
+    PlanFile::save(x, db, dir / "shuffled.csv");
+    CHECK(sameOrder(x, PlanFile::load(db, dir / "shuffled.csv", false, 99)));
     writeTextFile(dir / "self.csv", "enroll,probe\n101_1,101_1\n");
     CHECK_THROWS(PlanFile::load(db, dir / "self.csv"), PlanError);
     writeTextFile(dir / "unknown.csv", "enroll,probe\n101_1,999_9\n");
@@ -457,6 +573,42 @@ void testCharts() {
         CHECK(pdf.size() > 100 && pdf[0] == '%' && pdf[1] == 'P');
     }
     CHECK(std::string(Chart::create(ChartKind::Det, m, style)->fileStem()) == "det_curve");
+    // 흑백 인쇄에서도 구분되도록 FNMR(t)는 점선, 본인/타인 색은 파랑/주황
+    const std::string rates = Chart::create(ChartKind::ErrorRates, m, style)->toSvg();
+    CHECK(rates.find("stroke-dasharray=\"7 4\"") != std::string::npos);
+    CHECK(rates.find("#2a7fc1") != std::string::npos && rates.find("#d95f02") != std::string::npos);
+    // 점수 분포 눈금: 0에서 "-0.0"이 나오지 않고, 세로축은 1·2·5 단위 (여기서는 막대 최고 1/3 → 10 % 간격)
+    const std::string distribution = Chart::create(ChartKind::ScoreDistribution, m, style)->toSvg();
+    CHECK(distribution.find("-0.0") == std::string::npos);
+    CHECK(distribution.find(">10%<") != std::string::npos && distribution.find(">40%<") != std::string::npos);
+    // FMR = 0인 점은 로그 축 끝에 붙여 그리지 않고 ZeroFMR 표시로 보여 준다
+    CHECK(Chart::create(ChartKind::Det, m, style)->toSvg().find("ZeroFMR") != std::string::npos);
+}
+
+// 화면·리포트용 한국어 번역: 로그 원문(영어)을 바꾸지 않고 보여 줄 때만 번역한다
+void testMessages() {
+    const KoreanMessageTranslator& ko = KoreanMessageTranslator::instance();
+    const MessageTranslator& base = ko;  // [다형성] 기반 클래스 참조로 불러도 같은 결과
+    CHECK(base.translate("no result within 3000 ms; process killed") == "3000 ms 안에 결과가 없어 프로세스를 강제 종료");
+    CHECK(ko.translate("no enrollment template (CRASH)") == "등록 템플릿 없음 (충돌)");
+    CHECK(ko.translate("KISA_Enroll(102_2) CRASH: access violation (write at 0000000000000000)") ==
+          "KISA_Enroll(102_2) 충돌: 접근 위반 (주소 0000000000000000에 쓰기)");
+    CHECK(ko.translate("process terminated: stack overflow (0xC00000FD)") == "프로세스 비정상 종료: 스택 넘침 (0xC00000FD)");
+    CHECK(ko.translate("worker 3 restarted") == "프로세스 3 다시 시작");
+    CHECK(ko.translate("80 images, 10 subjects x 8 impressions") == "영상 80장 (손가락 10개 × 8장)");
+    CHECK(ko.translate("enroll=all; genuine=all-unordered; impostor=first-sample, symmetric; order=shuffled; seed=7") ==
+          "등록=전체; 본인 비교=중복 제외 전체(i<j); 타인 비교=첫 영상끼리, 대칭 중복 제외; 순서=무작위; 시드=7");
+    CHECK(ko.translate("plan pair list; order=shuffled; seed=5 -> 7 genuine, 5 impostor comparisons") ==
+          "시험 계획 비교쌍 목록; 순서=무작위; 시드=5 → 본인 비교 7회, 타인 비교 5회");
+    CHECK(ko.translate("loaded run run_20261205_101010") == "평가 결과 폴더에서 불러옴: run_20261205_101010");
+    CHECK(ko.translate("<subject>_<index>") == "<손가락>_<순번>" && ko.translate("generated") == "규칙으로 생성");
+    CHECK(ko.translate("not a folder: C:\\db") == "폴더가 아님: C:\\db");
+    CHECK(ko.translate("score 0.80041 has more than 3 decimals (treated as comparison rejection)") ==
+          "점수 0.80041: 소수 넷째 자리 이상 (비교 거부로 처리)");
+    CHECK(ko.translate("something the table does not know") == "something the table does not know");  // 규칙에 없으면 원문
+    CHECK(ko.translate("").empty());
+    CHECK(ko.translate("TIMEOUT") == "시간 초과" && ko.translate("dummy_crash.dll") == "dummy_crash.dll");  // 소문자 파일 이름은 그대로
+    CHECK(std::string(toKorean(CallStatus::Mismatch)) == "출력 불일치");
 }
 
 void testZip() {
@@ -476,6 +628,10 @@ int main() {
     testFailures();
     testAllEnrollFailed();
     testFmr100();
+    testFvcFirstBranch();
+    testFmr1000();
+    testTextMarkup();
+    testStatusCounts();
     testPlanRules();
     testSelectionRules();
     testRng();
@@ -491,6 +647,7 @@ int main() {
     testDatabaseErrors();
     testCharts();
     testZip();
+    testMessages();
     std::printf("%d passed, %d failed\n", g_passed, g_failed);
     return g_failed ? 1 : 0;
 }

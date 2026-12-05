@@ -6,9 +6,9 @@ namespace fpe {
 
 const char* toString(ScorePolicy policy) {
     switch (policy) {
-        case ScorePolicy::RejectExtraDecimals: return "reject scores with more than 3 decimals (K-NBTC)";
-        case ScorePolicy::RoundTo3: return "round scores to 3 decimals";
-        case ScorePolicy::AcceptAsIs: return "accept scores as returned";
+        case ScorePolicy::RejectExtraDecimals: return "소수 넷째 자리 이상이 있는 점수는 비교 거부 (K-NBTC)";
+        case ScorePolicy::RoundTo3: return "점수를 소수 셋째 자리로 반올림해 사용";
+        case ScorePolicy::AcceptAsIs: return "반환된 점수를 그대로 사용";
     }
     return "?";
 }

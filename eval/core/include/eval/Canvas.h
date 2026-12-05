@@ -29,7 +29,7 @@ public:
     virtual double width() const = 0;
     virtual double height() const = 0;
     virtual void line(double x1, double y1, double x2, double y2, Rgb color, double width, bool dashed = false) = 0;
-    virtual void polyline(const std::vector<Point>& points, Rgb color, double width) = 0;
+    virtual void polyline(const std::vector<Point>& points, Rgb color, double width, bool dashed = false) = 0;
     virtual void fillRect(double x, double y, double w, double h, Rgb fill) = 0;
     virtual void strokeRect(double x, double y, double w, double h, Rgb color, double lineWidth) = 0;
     virtual void fillCircle(double cx, double cy, double r, Rgb fill, Rgb stroke) = 0;

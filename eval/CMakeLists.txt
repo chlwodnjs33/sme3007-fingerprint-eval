@@ -12,16 +12,29 @@ add_library(evalcore STATIC
   # 기본 도구
   core/src/Util.cpp
   core/src/Csv.cpp
+  core/src/CsvLine.cpp
+  core/src/CsvRow.cpp
   core/src/IniFile.cpp
   core/src/Sha256.cpp
   core/src/DllFile.cpp
+  core/src/PatternTranslator.cpp
+  core/src/TextMarkup.cpp
+  core/src/ReportDocument.cpp
+  core/src/StatusCounts.cpp
+  core/src/KoreanMessageTranslator.cpp
   # 테스트 DB와 시험 계획
   core/src/Image.cpp
   core/src/ImageReader.cpp
+  core/src/TiffReader.cpp
+  core/src/BmpReader.cpp
+  core/src/PgmReader.cpp
+  core/src/RawReader.cpp
   core/src/Database.cpp
   core/src/Rng.cpp
   core/src/Plan.cpp
-  core/src/SelectionRules.cpp
+  core/src/EnrollRule.cpp
+  core/src/GenuineRule.cpp
+  core/src/ImpostorRule.cpp
   core/src/PlanGenerator.cpp
   core/src/PlanFile.cpp
   # 알고리즘 실행
@@ -29,11 +42,14 @@ add_library(evalcore STATIC
   core/src/CancelToken.cpp
   core/src/AlgoWorker.cpp
   core/src/RunResult.cpp
+  core/src/LogFile.cpp
   core/src/RunLogger.cpp
   core/src/RunFolder.cpp
   core/src/Evaluation.cpp
   # 성능 지표
   core/src/EerEstimator.cpp
+  core/src/FvcEerEstimator.cpp
+  core/src/InterpolatedEerEstimator.cpp
   core/src/MetricsCalculator.cpp
   core/src/RunStats.cpp
   # 그래프
@@ -41,6 +57,10 @@ add_library(evalcore STATIC
   core/src/PdfCanvas.cpp
   core/src/EmfCanvas.cpp
   core/src/Chart.cpp
+  core/src/DetChart.cpp
+  core/src/ScoreDistributionChart.cpp
+  core/src/ErrorRateChart.cpp
+  core/src/RocChart.cpp
   # 리포트
   core/src/ZipWriter.cpp
   core/src/ReportBuilder.cpp

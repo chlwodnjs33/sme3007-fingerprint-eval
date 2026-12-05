@@ -36,26 +36,37 @@
 
 ## 2. 클래스 목록
 
+**파일 규칙**: 동작이 있는 클래스는 하나당 파일 하나(`클래스이름.h` / `클래스이름.cpp`)에 둔다. 데이터만 담는
+구조체와 enum(`Metrics`, `Plan`, `RunConfig` …)은 그것을 쓰는 쪽과 같은 헤더에 둔다. `Errors.h`, `Csv.h`,
+`Protocol.h` 는 관련 클래스 헤더를 한 번에 포함하는 묶음 헤더이고 클래스를 직접 정의하지 않는다.
+짧은 파생 클래스(시험 규칙들)는 멤버 함수를 헤더 안에 정의하고 .cpp 를 두지 않는다.
+
 | 영역 | 클래스 (파일 = 클래스 이름) | 하는 일 |
 |---|---|---|
-| 기본 도구 | `Errors.h` (EvalError 계층) | 예외 클래스 |
-| | `CsvLine`, `CsvRow` (Csv) | CSV 쓰기/읽기 |
+| 기본 도구 | `EvalError` → `FileError` / `ImageError` / `DatabaseError` / `PlanError` / `AlgorithmError` / `ReportError` (묶음 `Errors.h`) | 예외 클래스 |
+| | `CsvLine`, `CsvRow` (+ 도구 함수 `Csv.h`) | CSV 쓰기/읽기 |
 | | `IniFile` | run.ini 읽기/쓰기 |
 | | `Sha256` | 파일 해시 (DLL 식별, 같은 영상 찾기) |
 | | `DllFile` | DLL의 32/64비트 여부와 내보낸 함수 검사 |
 | | `Accumulator<T>` | 평균·최대 통계 (클래스 템플릿) |
+| | `MessageTranslator` → `PatternTranslator` → `KoreanMessageTranslator` | 영어 오류 메시지를 화면·리포트용 한국어로 (로그는 영어 그대로) |
+| | `TextMarkup` | `N_{G}` 아래첨자 표기를 HTML(`<sub>`) / Word / 일반 글자로 |
+| | `StatusCounts` | 함수별·상태별 호출 수 (화면과 리포트가 같은 집계를 씀) |
 | DB와 계획 | `GrayImage`, `SensorProfile`, `loadImage` (Image) | 영상과 센서 정보 |
 | | `ImageReader` → `TiffReader` / `BmpReader` / `PgmReader` / `RawReader` | 영상 형식별 읽기 |
+| | `ByteReader` | 리틀/빅 엔디언 정수 읽기 (TIFF, BMP가 함께 씀) |
 | | `Database`, `Sample` | 테스트 DB |
 | | `Rng` | 재현 가능한 난수 |
 | | `Plan`, `Comparison`, `PlanRules` | 시험 계획과 규칙 |
-| | `EnrollRule` / `GenuineRule` / `ImpostorRule` 과 파생 클래스 (SelectionRules) | 등록·본인·타인 비교 규칙 |
+| | `EnrollRule` → `EnrollAll` / `EnrollFirst` / `EnrollSelected` / `EnrollRandom` | 등록 규칙 |
+| | `GenuineRule` → `GenuineNone` / `GenuineAllOrdered` / `GenuineAllUnordered` / `GenuineRandom` | 본인 비교 규칙 |
+| | `ImpostorRule` → `ImpostorNone` / `ImpostorAll` / `ImpostorSelectedImpression` / `ImpostorRandom` | 타인 비교 규칙 |
 | | `PlanGenerator` | 규칙으로 계획 만들기 |
 | | `PlanFile` | 계획 저장/불러오기 |
 | 실행 | `CallRecord` → `ExtractRecord` / `CompareRecord` | 호출 한 번의 기록 |
 | | `CancelToken` | 중단 신호 |
 | | `AlgoWorker` (+ 내부 `HostConnection`) | 알고리즘 프로세스 하나와 통신 |
-| | `MessageWriter`, `MessageReader` (Protocol) | 통신 메시지 |
+| | `MessageWriter`, `MessageReader`, `ByteView` (묶음 `Protocol.h`: 상수와 enum) | 통신 메시지 |
 | | `RunConfig`, `RunResult`, `Progress` (RunResult) | 평가 설정과 결과 |
 | | `RunLogger`, `LogFile` | 로그 파일 |
 | | `RunFolder` | 결과 폴더, 지난 평가 불러오기 |
@@ -66,13 +77,19 @@
 | | `RunStats` | 시간·템플릿 크기 통계 |
 | 그래프 | `Canvas` → `SvgCanvas` / `PdfCanvas` / `EmfCanvas` | 그림 파일 형식 |
 | | `Chart` → `DetChart` / `ScoreDistributionChart` / `ErrorRateChart` / `RocChart` | 그래프 4종 |
-| 리포트 | `ReportDocument` | 리포트 내용 (문서 모델) |
-| | `ReportBuilder` | 결과로 리포트 내용 채우기 |
+| | `LogScale` | 로그 눈금 좌표 변환 (함수 객체) |
+| 리포트 | `ReportDocument` | 리포트 내용 (문서 모델: 제목, 요약 카드, 문단, 표, 그래프) |
+| | `ReportBuilder` | 결과로 리포트 내용 채우기 (번역기 `MessageTranslator&` 를 받는다) |
 | | `ReportWriter` → `HtmlReportWriter` / `DocxReportWriter` | 리포트 파일 형식 |
 | | `ZipWriter` | docx 묶음 |
 | | `ReportGenerator` | 리포트 만들기 전체 흐름 |
 | 호스트 | `AlgorithmHost`, `PipeChannel`, `GuardedBuffer`, `SafeCall` | DLL 격리 실행 |
-| GUI | `AppState`, `MainWindow`, `SetupPage`, `RulesPage`, `RunPage`, `ResultsPage`, `ReportPage`, `EvaluationThread`, `PathEdit`, `ChartView`, `Card`, `StatusLabel` | Qt 화면 |
+| GUI | `AppState` | 단계 사이에 공유하는 상태 (시그널로 변경 알림) |
+| | `MainWindow`, `StepList`, `StepDelegate` | 메인 창과 왼쪽 단계 표시 (완료·진행 중·잠김) |
+| | `SetupPage`, `RulesPage`, `RunPage`, `ResultsPage`, `ReportPage` | 다섯 단계 화면 |
+| | `EvaluationThread`, `DatabaseLoader` | 평가 실행, DB 읽기·해시 계산 (작업 스레드) |
+| | `Theme`, `Icons`, `TextFormat` | 색·QSS(`FpEval.qss`), 아이콘, 글자 서식 (static 멤버만 있는 클래스) |
+| | `Card`, `StatusLabel`, `MetricTile`, `MetricOptionsBox`, `PathEdit`, `ChartView` | 공통 위젯 |
 | CLI | `CommandLine`, `UsageError` | 명령줄 해석 |
 
 ### 주요 상속 구조
@@ -111,9 +128,26 @@ classDiagram
     class EnrollRule { <<abstract>> +select()* }
     class GenuineRule { <<abstract>> +select()* }
     class ImpostorRule { <<abstract>> +select()* }
+    EnrollRule <|-- EnrollAll
+    EnrollRule <|-- EnrollFirst
+    EnrollRule <|-- EnrollSelected
+    EnrollRule <|-- EnrollRandom
+    GenuineRule <|-- GenuineNone
+    GenuineRule <|-- GenuineAllOrdered
+    GenuineRule <|-- GenuineAllUnordered
+    GenuineRule <|-- GenuineRandom
+    ImpostorRule <|-- ImpostorNone
+    ImpostorRule <|-- ImpostorAll
+    ImpostorRule <|-- ImpostorSelectedImpression
+    ImpostorRule <|-- ImpostorRandom
     PlanGenerator o-- EnrollRule
     PlanGenerator o-- GenuineRule
     PlanGenerator o-- ImpostorRule
+
+    class MessageTranslator { <<interface>> +translate(message)* }
+    MessageTranslator <|-- PatternTranslator
+    PatternTranslator <|-- KoreanMessageTranslator
+    ReportBuilder ..> MessageTranslator : 번역
 
     class CallRecord { status, ret, message, detail, ... }
     CallRecord <|-- ExtractRecord
@@ -147,16 +181,17 @@ classDiagram
 | **explicit 생성자** | `Rng(uint64_t)`, `DllFile(path)`, `MetricsCalculator(options)`, 예외 클래스들 | 암시적 변환 방지 |
 | **const 멤버 함수** | 조회 함수 전부 (`Database::samples() const`, `Plan::genuineCount() const` …) | |
 | **static 멤버 함수** | `SensorProfile::all/find`, `PlanFile::save/load`, `Sha256::ofFile`, `RunFolder::load`, 팩토리 `EnrollRule::create`, `Chart::create`, `EerEstimator::create`, `ImageReader::create` | 객체 없이 호출 |
-| **static 멤버 변수** | `AlgoWorker::s_pipeCounter` (모든 워커가 공유하는 파이프 번호) | |
+| **static 멤버 변수** | `AlgoWorker::s_pipeCounter` (모든 워커가 공유하는 파이프 번호), `static constexpr` 상수 `Chart::kInk` 등 그래프 색·글자 크기 | |
+| **static 멤버만 있는 클래스** | `TextMarkup`, `Theme`, `Icons`, `TextFormat` | 상태가 없는 도구 함수 모음 |
 | **static 지역 변수** | `evaluatorJob()` 의 Job 핸들, `crc32()` 의 표 | 처음 한 번만 초기화 |
 | **friend 클래스** | `Evaluation` 이 `EvaluationSession` 을 friend로 지정 | 실행 담당 클래스가 설정 멤버를 직접 읽음 |
 | **상속** | `CallRecord` → `ExtractRecord` / `CompareRecord` (공통 정보 한 번만), 예외 계층, Qt 위젯 상속 | 중복 제거 |
-| **protected** | `ImpostorRule::otherSubjects()`, `Chart::m_metrics`, `ReportWriter::m_style` | 파생 클래스만 쓰는 멤버 |
+| **protected** | `ImpostorRule::otherSubjects()`, `EerEstimator::exactAt()`, `Chart` 의 그리기 도구(`haloText`, `drawFmrAxis`, `legendLine` …)와 색 상수, `Chart::m_metrics`, `ReportWriter::m_style` | 파생 클래스들이 함께 쓰는 멤버를 기반 클래스에 한 번만 둔다 |
 | **기반 클래스 함수 호출** | `InterpolatedEerEstimator::estimate` 가 교차점이 없으면 `FvcEerEstimator::estimate()` 호출 | |
 | **기반 클래스 생성자 상속** | `using Chart::Chart;`, `using ReportWriter::ReportWriter;` | |
-| **가상 함수 / 동적 바인딩** | `loadImage` 는 `ImageReader*` 로 형식별 `read()` 호출, `MetricsCalculator` 는 `EerEstimator*` 로 수식 호출, `ReportGenerator` 는 `ReportWriter` 목록을 차례로 호출 | 호출하는 쪽은 실제 종류를 몰라도 됨 |
+| **가상 함수 / 동적 바인딩** | `loadImage` 는 `ImageReader*` 로 형식별 `read()` 호출, `MetricsCalculator` 는 `EerEstimator*` 로 수식 호출, `ReportGenerator` 는 `ReportWriter` 목록을 차례로 호출, `ReportBuilder` 는 `const MessageTranslator&` 로 번역 | 호출하는 쪽은 실제 종류를 몰라도 됨 |
 | **순수 가상 함수 / 추상 클래스** | `Chart::drawPlot()`, `EnrollRule::select()`, `ReportWriter::write()` | |
-| **인터페이스 클래스** | `Canvas`, `ImageReader` (데이터 멤버 없음 + 순수 가상 함수 + 가상 소멸자) | 강의 07의 설계 규칙 그대로 |
+| **인터페이스 클래스** | `Canvas`, `ImageReader`, `MessageTranslator` (데이터 멤버 없음 + 순수 가상 함수 + 가상 소멸자) | 강의 07의 설계 규칙 그대로 |
 | **가상 소멸자** | 모든 다형적 기반 클래스 (`virtual ~Canvas() = default;` …) | 기반 포인터로 지워도 안전 |
 | **override / final** | 모든 재정의에 `override`, 더 이상 상속하지 않는 클래스는 `final` | |
 | **템플릿 메서드 패턴** | `Chart::draw()` 가 공통 순서(내용 → 제목·테두리 → 축 이름)를 정하고 내용만 파생 클래스가 그림 | |
@@ -165,7 +200,7 @@ classDiagram
 | **연산자 오버로딩 `()`** | `LogScale` 함수 객체 (그래프 로그 눈금 변환) | |
 | **연산자 오버로딩 `+=`** | `Accumulator::operator+=` | |
 | **형 변환 연산자** | `explicit MessageReader::operator bool()` → `if (!reader)` | |
-| **함수 템플릿** | `DllFile.cpp` 의 `readAt<T>()` | 자료형별 읽기를 한 번만 작성 |
+| **함수 템플릿** | `DllFile.cpp` 의 `readAt<T>()`, `StatusCounts::describeWith<CountOf>()` (함수 하나 또는 전체 집계를 같은 코드로 글로 만듦) | 자료형별 코드를 한 번만 작성 |
 | **클래스 템플릿** | `Accumulator<T>` (`Accumulator<double>` 시간, `Accumulator<int>` 크기) | |
 | **멤버 함수 템플릿** | `Rng::shuffle<T>(std::vector<T>&)` | |
 | **예외 처리** | `Errors.h` 의 `EvalError` 계층, `throw` (`Database::scan`, `PlanFile::load`, `loadImage`, `AlgoWorker::start` …), 종류별 `catch` (`cli/main.cpp` 는 파생 클래스를 먼저 잡음), 다른 예외로 바꿔 던지기 (`loadImage` 의 FileError → ImageError), 스레드 밖으로 새지 않게 잡기 (`EvaluationThread::run`) | 알고리즘 호출 실패는 예외가 아닌 "결과"(CallRecord 상태)로 기록 |
@@ -177,6 +212,8 @@ classDiagram
 ## 4. 검증
 
 - 단위 테스트 `evaltests.exe`: 지표(손으로 계산한 값), 시험 규칙과 재현성, 파일 형식(CSV, INI, ZIP, 통신 메시지),
-  예외(잘못된 DB/계획/영상), 다형성(`dynamic_cast` 로 팩토리가 만든 객체 종류 확인) 등 1,248개 검사.
+  예외(잘못된 DB/계획/영상), 다형성(`dynamic_cast` 로 팩토리가 만든 객체 종류 확인), 아래첨자 표기, 상태 집계,
+  그래프 출력(색·점선·눈금 글자) 등 1,330개 검사.
 - 리팩토링 전후 비교: 같은 입력(FVC DB, 오작동 DLL 10종, 부분 평가, 계획 재현, 재수행, 리포트 다시 만들기 등 18가지)으로
-  실행해 시험 계획·로그·지표·그래프 파일이 리팩토링 전과 바이트 단위로 같음을 확인했다.
+  실행해 시험 계획·로그·지표·그래프 파일이 리팩토링 전과 바이트 단위로 같음을 확인했다. 클래스를 파일별로 나눌 때도
+  같은 비교로 출력이 바뀌지 않았음을 확인했다 (그래프는 의도한 디자인 변경만 다름).

@@ -17,6 +17,21 @@ const char* toString(CallStatus status) {
     return "?";
 }
 
+const char* toKorean(CallStatus status) {
+    switch (status) {
+        case CallStatus::Ok: return "성공";
+        case CallStatus::Fail: return "실패 반환";
+        case CallStatus::Mismatch: return "출력 불일치";
+        case CallStatus::Timeout: return "시간 초과";
+        case CallStatus::Crash: return "충돌";
+        case CallStatus::ReadError: return "영상 읽기 실패";
+        case CallStatus::Skipped: return "미수행";
+        case CallStatus::Cancelled: return "중단";
+        case CallStatus::HostError: return "호스트 오류";
+    }
+    return "?";
+}
+
 CallStatus callStatusFromString(const std::string& text) {
     for (CallStatus s : {CallStatus::Ok, CallStatus::Fail, CallStatus::Mismatch, CallStatus::Timeout, CallStatus::Crash,
                          CallStatus::ReadError, CallStatus::Skipped, CallStatus::Cancelled, CallStatus::HostError})

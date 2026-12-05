@@ -2,15 +2,16 @@
 // 요청 하나에 응답 하나를 이름 있는 파이프(named pipe)로 주고받는다. 모든 정수는 리틀 엔디언.
 // 32비트 호스트와 64비트 평가 프로그램이 함께 쓰므로 헤더만으로 이루어져 있다.
 //
-// [연산자 오버로딩] 메시지를 스트림처럼 쓰고 읽는다.
-//   MessageWriter w;  w << ret << score << message;
-//   MessageReader r(data, n);  r >> ret >> score >> message;  if (!r) { 형식 오류 }
+// [연산자 오버로딩] 메시지를 스트림처럼 쓰고 읽는다. 클래스는 각자의 파일에 있다.
+//   MessageWriter w;  w << ret << score << message;                                   MessageWriter.h
+//   MessageReader r(data, n);  r >> ret >> score >> message;  if (!r) { 형식 오류 }   MessageReader.h
 #pragma once
 #include <cmath>
 #include <cstdint>
-#include <cstring>
-#include <string>
-#include <vector>
+
+#include "eval/ByteView.h"
+#include "eval/MessageReader.h"
+#include "eval/MessageWriter.h"
 
 namespace fpe::proto {  // [중첩 네임스페이스]
 
@@ -65,85 +66,6 @@ struct Header {
     uint32_t magic = 0;
     uint32_t type = 0;    // 요청이면 Request, 응답이면 HostStatus
     uint32_t length = 0;  // 뒤따르는 내용의 바이트 수
-};
-
-// 길이와 함께 보내는 바이트 묶음 (영상, 템플릿). 데이터를 복사하지 않고 가리키기만 한다.
-struct ByteView {
-    const uint8_t* data = nullptr;
-    uint32_t size = 0;
-};
-
-// ------------------------------------------------------------------ 메시지 쓰기
-class MessageWriter {
-public:
-    MessageWriter& operator<<(uint8_t v) { return append(&v, 1); }
-    MessageWriter& operator<<(uint32_t v) { return append(&v, 4); }
-    MessageWriter& operator<<(int32_t v) { return append(&v, 4); }
-    MessageWriter& operator<<(double v) { return append(&v, 8); }
-    MessageWriter& operator<<(ByteView b) {
-        *this << b.size;
-        return append(b.data, b.size);
-    }
-    MessageWriter& operator<<(const std::string& s) {
-        return *this << ByteView{reinterpret_cast<const uint8_t*>(s.data()), static_cast<uint32_t>(s.size())};
-    }
-
-    const std::vector<uint8_t>& bytes() const { return m_bytes; }
-
-private:
-    MessageWriter& append(const void* p, size_t n) {
-        const auto* c = static_cast<const uint8_t*>(p);
-        m_bytes.insert(m_bytes.end(), c, c + n);
-        return *this;
-    }
-    std::vector<uint8_t> m_bytes;
-};
-
-// ------------------------------------------------------------------ 메시지 읽기
-// 내용이 모자라면 실패 상태가 되고 이후 값은 0이 된다. 마지막에 한 번만 확인하면 된다.
-class MessageReader {
-public:
-    MessageReader(const uint8_t* data, size_t size) : m_data(data), m_size(size) {}
-
-    // [형 변환 연산자 오버로딩] if (reader) 처럼 성공 여부를 bool로 쓸 수 있다
-    explicit operator bool() const { return m_ok; }
-
-    MessageReader& operator>>(uint8_t& v) { return take(&v, 1); }
-    MessageReader& operator>>(uint32_t& v) { return take(&v, 4); }
-    MessageReader& operator>>(int32_t& v) { return take(&v, 4); }
-    MessageReader& operator>>(double& v) { return take(&v, 8); }
-    MessageReader& operator>>(ByteView& b) {  // 버퍼 안을 가리키는 뷰 (버퍼가 살아 있는 동안 유효)
-        *this >> b.size;
-        if (!m_ok || b.size > m_size - m_pos) {
-            m_ok = false;
-            b = ByteView{};
-            return *this;
-        }
-        b.data = m_data + m_pos;
-        m_pos += b.size;
-        return *this;
-    }
-    MessageReader& operator>>(std::string& s) {
-        ByteView b;
-        *this >> b;
-        s = b.data ? std::string(reinterpret_cast<const char*>(b.data), b.size) : std::string();
-        return *this;
-    }
-
-private:
-    MessageReader& take(void* out, size_t n) {
-        if (!m_ok || n > m_size - m_pos) {
-            m_ok = false;
-            std::memset(out, 0, n);
-            return *this;
-        }
-        std::memcpy(out, m_data + m_pos, n);
-        m_pos += n;
-        return *this;
-    }
-    const uint8_t* m_data;
-    size_t m_size, m_pos = 0;
-    bool m_ok = true;
 };
 
 // 메시지 내용

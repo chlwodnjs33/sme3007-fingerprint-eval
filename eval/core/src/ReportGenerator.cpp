@@ -5,7 +5,8 @@
 
 #include "eval/Errors.h"
 #include "eval/ReportBuilder.h"
-#include "eval/ReportWriter.h"
+#include "eval/DocxReportWriter.h"
+#include "eval/HtmlReportWriter.h"
 #include "eval/RunStats.h"
 
 namespace fpe {

@@ -1,17 +1,12 @@
 // FpEvalCli 명령줄 인자 해석.
 #pragma once
 #include <cstdint>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "UsageError.h"
+#include "eval/Plan.h"
 #include "eval/RunResult.h"
-
-// 사용법이 잘못되었을 때 던지는 예외 (main에서 사용법을 보여 주고 종료 코드 2)
-class UsageError : public std::runtime_error {
-public:
-    explicit UsageError(const std::string& message) : std::runtime_error(message) {}
-};
 
 struct CommandLine {
     enum class Mode { NewRun, Retry, LoadReport } mode = Mode::NewRun;
@@ -21,7 +16,7 @@ struct CommandLine {
     std::string preset = "fvc";
     std::string planFile;   // --plan
     std::string range;      // --range a-b
-    uint64_t seed = 20261118;
+    uint64_t seed = fpe::PlanRules::kDefaultSeed;
     bool seedGiven = false, workersGiven = false, extractTimeoutGiven = false, compareTimeoutGiven = false;
     std::string reportFormats = "html,docx";
     std::string runFolder;  // --retry / --load 의 대상

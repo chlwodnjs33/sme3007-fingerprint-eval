@@ -31,9 +31,9 @@ void SvgCanvas::line(double x1, double y1, double x2, double y2, Rgb c, double w
               hexColor(c) + "\" stroke-width=\"" + num(w) + "\"" + (dashed ? " stroke-dasharray=\"4 3\"" : "") + "/>\n";
 }
 
-void SvgCanvas::polyline(const std::vector<Point>& points, Rgb c, double w) {
+void SvgCanvas::polyline(const std::vector<Point>& points, Rgb c, double w, bool dashed) {
     if (points.size() < 2) return;
-    m_body += "<polyline fill=\"none\" stroke=\"" + hexColor(c) + "\" stroke-width=\"" + num(w) + "\" stroke-linejoin=\"round\" points=\"";
+    m_body += "<polyline fill=\"none\" stroke=\"" + hexColor(c) + "\" stroke-width=\"" + num(w) + "\" stroke-linejoin=\"round\"" + (dashed ? std::string(" stroke-dasharray=\"7 4\"") : std::string()) + " points=\"";
     for (const Point& p : points) m_body += num(p.x) + "," + num(p.y) + " ";
     m_body += "\"/>\n";
 }

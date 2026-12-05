@@ -14,7 +14,7 @@ public:
     double width() const override { return m_width; }
     double height() const override { return m_height; }
     void line(double x1, double y1, double x2, double y2, Rgb color, double width, bool dashed) override;
-    void polyline(const std::vector<Point>& points, Rgb color, double width) override;
+    void polyline(const std::vector<Point>& points, Rgb color, double width, bool dashed) override;
     void fillRect(double x, double y, double w, double h, Rgb fill) override;
     void strokeRect(double x, double y, double w, double h, Rgb color, double lineWidth) override;
     void fillCircle(double cx, double cy, double r, Rgb fill, Rgb stroke) override;

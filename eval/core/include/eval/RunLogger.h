@@ -4,25 +4,13 @@
 //   logs/events.log  : 진행 상황, 경고, 오류
 // 한 줄마다 바로 디스크에 쓰므로 평가 프로그램이 갑자기 꺼져도 그때까지의 로그는 남는다.
 #pragma once
-#include <fstream>
-#include <mutex>
 #include <string>
 
 #include "eval/Database.h"
+#include "eval/LogFile.h"
 #include "eval/RunResult.h"
 
 namespace fpe {
-
-// 줄 단위로 쓰는 로그 파일 하나
-class LogFile {
-public:
-    void open(const fs::path& path, const std::string& header);  // 실패하면 FileError
-    void writeLine(const std::string& line);
-
-private:
-    std::ofstream m_file;
-    std::mutex m_mutex;  // 한 번에 한 스레드만 쓰도록
-};
 
 class RunLogger {
 public:

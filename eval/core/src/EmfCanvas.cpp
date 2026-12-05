@@ -74,12 +74,12 @@ void EmfCanvas::line(double x1, double y1, double x2, double y2, Rgb c, double w
     });
 }
 
-void EmfCanvas::polyline(const std::vector<Point>& points, Rgb c, double w) {
+void EmfCanvas::polyline(const std::vector<Point>& points, Rgb c, double w, bool dashed) {
     if (points.size() < 2) return;
     Gdi& g = *m_gdi;
     std::vector<POINT> units;
     for (const Point& p : points) units.push_back({g.toUnits(p.x), g.toUnits(p.y)});
-    g.withPen(c, w, false, [&] { Polyline(g.dc, units.data(), static_cast<int>(units.size())); });
+    g.withPen(c, w, dashed, [&] { Polyline(g.dc, units.data(), static_cast<int>(units.size())); });
 }
 
 void EmfCanvas::fillRect(double x, double y, double w, double h, Rgb fill) {

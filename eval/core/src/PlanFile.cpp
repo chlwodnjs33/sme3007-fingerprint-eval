@@ -42,6 +42,7 @@ Plan PlanFile::load(const Database& db, const fs::path& file, bool reshuffle, ui
     Plan plan;
     plan.source = "loaded: " + toUtf8(file.filename());
     std::vector<int> enrollOrder, probeOrder;  // 파일에 저장된 템플릿 추출 순서
+    bool seedInFile = false;                   // "# seed" 줄이 있으면 저장한 계획(실행 순서까지 재현)
     int kindColumn = -1, enrollColumn = 0, probeColumn = 1, lineNo = 0;
     bool headerSeen = false;
     std::set<std::pair<int, int>> seen;
@@ -67,6 +68,7 @@ Plan PlanFile::load(const Database& db, const fs::path& file, bool reshuffle, ui
             } else if (key == "seed" && cols.size() > 1) {
                 try {
                     plan.seed = std::stoull(cols[1]);
+                    seedInFile = true;
                 } catch (const std::exception&) {  // stoull은 숫자가 아니면 std::invalid_argument를 던진다
                     throw error("invalid seed '" + cols[1] + "'");
                 }
@@ -112,16 +114,18 @@ Plan PlanFile::load(const Database& db, const fs::path& file, bool reshuffle, ui
     }
     if (plan.comparisons.empty()) throw PlanError("no comparisons in " + toUtf8(file));
 
-    Rng rng(reshuffle ? seed : plan.seed);
-    if (reshuffle) {
-        plan.seed = seed;
-        rng.shuffle(plan.comparisons);
-    }
-    plan.collectTemplates(db.samples().size(), reshuffle, rng);
+    // 저장한 계획(seed 줄이 있음)은 실행 순서를 그대로 재현한다.
+    // seed 줄이 없는 비교쌍 목록은 파일에 적힌 순서(예: 정렬된 순서)가 알고리즘에 그대로 드러나지 않도록
+    // 항상 seed로 섞는다 (명세 4쪽: 알고리즘이 유추할 수 있는 규칙 차단, 비교 순서 무작위).
+    const bool shuffle = reshuffle || !seedInFile;
+    if (shuffle) plan.seed = seed;
+    Rng rng(plan.seed);
+    if (shuffle) rng.shuffle(plan.comparisons);
+    plan.collectTemplates(db.samples().size(), shuffle, rng);
     // 저장된 추출 순서가 필요한 템플릿과 정확히 같으면 그 순서를 그대로 쓴다 (재현)
-    if (!reshuffle && sameSet(enrollOrder, plan.enrollSamples)) plan.enrollSamples = enrollOrder;
-    if (!reshuffle && sameSet(probeOrder, plan.probeSamples)) plan.probeSamples = probeOrder;
-    if (plan.rulesText.empty()) plan.rulesText = "pair list";
+    if (!shuffle && sameSet(enrollOrder, plan.enrollSamples)) plan.enrollSamples = enrollOrder;
+    if (!shuffle && sameSet(probeOrder, plan.probeSamples)) plan.probeSamples = probeOrder;
+    if (plan.rulesText.empty()) plan.rulesText = "pair list; order=shuffled; seed=" + std::to_string(plan.seed);
     return plan;
 }
 

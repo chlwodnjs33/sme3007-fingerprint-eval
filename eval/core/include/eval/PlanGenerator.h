@@ -10,7 +10,9 @@
 #include <utility>
 
 #include "eval/Plan.h"
-#include "eval/SelectionRules.h"
+#include "eval/EnrollRule.h"
+#include "eval/GenuineRule.h"
+#include "eval/ImpostorRule.h"
 
 namespace fpe {
 

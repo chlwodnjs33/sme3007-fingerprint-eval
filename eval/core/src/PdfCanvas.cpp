@@ -34,9 +34,9 @@ void PdfCanvas::line(double x1, double y1, double x2, double y2, Rgb c, double w
                    " m " + num(x2) + " " + num(flipY(y2)) + " l S\n";
 }
 
-void PdfCanvas::polyline(const std::vector<Point>& points, Rgb c, double w) {
+void PdfCanvas::polyline(const std::vector<Point>& points, Rgb c, double w, bool dashed) {
     if (points.size() < 2) return;
-    m_operators += color(c, true) + num(w) + " w\n[] 0 d\n1 j\n";
+    m_operators += color(c, true) + num(w) + " w\n" + (dashed ? "[7 4] 0 d\n" : "[] 0 d\n") + "1 j\n";
     for (size_t i = 0; i < points.size(); ++i) m_operators += num(points[i].x) + " " + num(flipY(points[i].y)) + (i ? " l\n" : " m\n");
     m_operators += "S\n";
 }

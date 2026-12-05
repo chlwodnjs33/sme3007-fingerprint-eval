@@ -11,7 +11,7 @@ namespace fpe {
 
 // 소수 넷째 자리 이상의 점수를 어떻게 다룰지 (K-NBTC: 그런 점수는 비교 거부)
 enum class ScorePolicy { RejectExtraDecimals, RoundTo3, AcceptAsIs };
-const char* toString(ScorePolicy policy);  // 리포트용 설명
+const char* toString(ScorePolicy policy);  // 리포트에 쓰는 한국어 설명
 const char* toKey(ScorePolicy policy);     // run.ini 용 "reject" / "round" / "accept"
 ScorePolicy scorePolicyFromKey(const std::string& key);
 

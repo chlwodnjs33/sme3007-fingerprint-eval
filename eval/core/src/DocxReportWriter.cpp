@@ -4,7 +4,8 @@
 #include <algorithm>
 
 #include "eval/Errors.h"
-#include "eval/ReportWriter.h"
+#include "eval/DocxReportWriter.h"
+#include "eval/TextMarkup.h"
 #include "eval/ZipWriter.h"
 
 namespace fpe {
@@ -31,11 +32,19 @@ private:
 };
 
 // ---- WordprocessingML 조각 만들기
-std::string textRun(const std::string& text, bool bold = false, const char* color = nullptr) {
+// 글자 묶음(run) 여러 개: "_{...}" 아래첨자 표기는 아래첨자 run으로 나눈다 (TextMarkup)
+std::string textRun(const std::string& text, bool bold = false, const char* color = nullptr, int halfPoints = 0) {
     std::string props;
     if (bold) props += "<w:b/>";
     if (color) props += std::string("<w:color w:val=\"") + color + "\"/>";
-    return "<w:r>" + (props.empty() ? "" : "<w:rPr>" + props + "</w:rPr>") + "<w:t xml:space=\"preserve\">" + escapeXml(text) + "</w:t></w:r>";
+    if (halfPoints > 0) props += "<w:sz w:val=\"" + std::to_string(halfPoints) + "\"/><w:szCs w:val=\"" + std::to_string(halfPoints) + "\"/>";
+    std::string runs;
+    for (const TextMarkup::Span& span : TextMarkup::parse(text)) {
+        const std::string spanProps = props + (span.subscript ? "<w:vertAlign w:val=\"subscript\"/>" : "");
+        runs += "<w:r>" + (spanProps.empty() ? "" : "<w:rPr>" + spanProps + "</w:rPr>") + "<w:t xml:space=\"preserve\">" +
+                escapeXml(span.text) + "</w:t></w:r>";
+    }
+    return runs;
 }
 
 std::string paragraph(const std::string& style, const std::string& runs) {
@@ -53,10 +62,35 @@ std::vector<int> columnWidths(size_t columns) {
     }
 }
 
+// 색은 화면(Theme.cpp), HTML 리포트와 같은 값
 const char* verdictColor(const std::string& value) {
-    if (value.rfind("PASS", 0) == 0) return "18794E";
-    if (value.rfind("FAIL", 0) == 0 || value == "CRASH" || value == "TIMEOUT" || value == "MISMATCH") return "C4320A";
-    return nullptr;
+    switch (ReportDocument::toneOf(value)) {
+        case ReportDocument::Tone::Good: return "18794E";
+        case ReportDocument::Tone::Bad: return "C4320A";
+        default: return nullptr;
+    }
+}
+
+// 요약 카드: 한 행짜리 표, 칸마다 {제목(작게), 값(크게), 설명(작게)}. 강조 카드는 옅은 파란 바탕.
+std::string summaryCards(const Table& cards) {
+    if (cards.empty()) return "";
+    const int width = static_cast<int>(5000 / cards.size());
+    std::string t =
+        "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/>"
+        "<w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:color=\"D9DEE7\"/><w:left w:val=\"single\" w:sz=\"4\" w:color=\"D9DEE7\"/>"
+        "<w:bottom w:val=\"single\" w:sz=\"4\" w:color=\"D9DEE7\"/><w:right w:val=\"single\" w:sz=\"4\" w:color=\"D9DEE7\"/>"
+        "<w:insideV w:val=\"single\" w:sz=\"4\" w:color=\"D9DEE7\"/></w:tblBorders>"
+        "<w:tblCellMar><w:top w:w=\"80\" w:type=\"dxa\"/><w:left w:w=\"120\" w:type=\"dxa\"/><w:bottom w:w=\"80\" w:type=\"dxa\"/>"
+        "<w:right w:w=\"120\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tr><w:trPr><w:cantSplit/></w:trPr>";
+    for (const std::vector<std::string>& c : cards) {
+        const std::string tone = c.size() > 3 ? c[3] : "";
+        const char* valueColor = tone == "accent" ? "1F4FA8" : tone == "ok" ? "18794E" : tone == "warning" ? "B25E09" : tone == "error" ? "C4320A" : nullptr;
+        const std::string shade = tone == "accent" ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"E8EEF9\"/>" : "";
+        t += "<w:tc><w:tcPr><w:tcW w:w=\"" + std::to_string(width) + "\" w:type=\"pct\"/>" + shade + "</w:tcPr>" +
+             paragraph("TableText", textRun(c[0], false, "5D6675", 16)) + paragraph("TableText", textRun(c[1], true, valueColor, 30)) +
+             paragraph("TableText", textRun(c.size() > 2 ? c[2] : "", false, "5D6675", 15)) + "</w:tc>";
+    }
+    return t + "</w:tr></w:tbl>" + paragraph("", "");
 }
 
 std::string table(const Table& rows) {
@@ -152,6 +186,7 @@ void DocxReportWriter::write(const ReportDocument& doc, const fs::path& file) co
             case Kind::Heading2: body += paragraph("Heading2", textRun(b.text)); break;
             case Kind::Paragraph: body += paragraph("", textRun(b.text, false, "5D6675")); break;
             case Kind::Note: body += paragraph("Note", textRun(b.text)); break;
+            case Kind::Summary: body += summaryCards(b.rows); break;
             case Kind::Table: body += table(b.rows); break;
             case Kind::Chart: {
                 ++imageCount;

@@ -27,7 +27,8 @@ enum class CallStatus {
     HostError,  // 평가 프로그램 쪽 문제 (호스트 실행 불가, 통신 오류)
 };
 
-const char* toString(CallStatus status);  // "OK", "FAIL", ...
+const char* toString(CallStatus status);  // "OK", "FAIL", ... (로그 파일에 쓰는 코드)
+const char* toKorean(CallStatus status);  // "성공", "실패 반환", ... (화면과 리포트에 보여 주는 이름)
 CallStatus callStatusFromString(const std::string& text);
 std::ostream& operator<<(std::ostream& out, CallStatus status);  // [입출력 연산자 오버로딩] cout << status
 

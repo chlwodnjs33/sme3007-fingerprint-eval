@@ -53,8 +53,10 @@ struct PlanRules {
     int impostorRandomK = 10;
     bool impostorSymmetric = false;  // (a,b)를 비교하면 (b,a)는 생략 (둘 다 등록된 경우)
 
+    static constexpr uint64_t kDefaultSeed = 20261118;  // [static constexpr 멤버] 모든 객체가 함께 쓰는 기본 seed
+
     bool shuffleOrder = true;  // 실행 순서를 섞어 알고리즘이 호출 순서로 본인/타인을 짐작하지 못하게 한다
-    uint64_t seed = 20261118;
+    uint64_t seed = kDefaultSeed;
 
     std::string describe() const;  // 리포트용 설명
 
