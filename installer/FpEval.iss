@@ -3,7 +3,7 @@
 ; 직접 컴파일하지 말고 build_installer.ps1 을 실행한다. 스크립트가 빌드 → 파일 모으기(stage) → 이 파일 컴파일을 한다.
 ; stage 폴더 구조:
 ;   app\        FpEval.exe, FpEvalCli.exe, AlgoHost32/64.exe, Qt 런타임, VC++ 런타임
-;   algorithm\  FpAlgo.dll (32-bit)
+;   algorithm\  FpAlgo.dll (64-bit, 기본), x86\FpAlgo.dll (같은 알고리즘의 32-bit)
 ;   testdll\    dummy_*.dll (32-bit 시험용)
 ;   docs\       사용 안내, 외부 라이브러리 고지, 라이선스 원문
 
@@ -64,7 +64,7 @@ Name: "custom"; Description: "사용자 지정"; Flags: iscustom
 
 [Components]
 Name: "main"; Description: "평가 프로그램 (FpEval, FpEvalCli, 실행 호스트)"; Types: full compact custom; Flags: fixed
-Name: "algorithm"; Description: "우리 팀 지문인식 알고리즘 DLL (FpAlgo.dll, 32-bit + 64-bit)"; Types: full compact custom
+Name: "algorithm"; Description: "우리 팀 지문인식 알고리즘 DLL (FpAlgo.dll, 64-bit + 32-bit)"; Types: full compact custom
 Name: "testdll"; Description: "오류 감지 시험용 DLL (일부러 오작동하는 dummy_*.dll 10종)"; Types: full
 
 [Tasks]
@@ -75,7 +75,7 @@ Source: "{#StageDir}\app\*"; DestDir: "{app}"; Components: main; Flags: ignoreve
 Source: "{#StageDir}\docs\사용 안내.txt"; DestDir: "{app}"; Components: main; Flags: ignoreversion isreadme
 Source: "{#StageDir}\docs\*"; Excludes: "사용 안내.txt"; DestDir: "{app}"; Components: main; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\algorithm\FpAlgo.dll"; DestDir: "{app}\algorithm"; Components: algorithm; Flags: ignoreversion
-Source: "{#StageDir}\algorithm\x64\FpAlgo.dll"; DestDir: "{app}\algorithm\x64"; Components: algorithm; Flags: ignoreversion
+Source: "{#StageDir}\algorithm\x86\FpAlgo.dll"; DestDir: "{app}\algorithm\x86"; Components: algorithm; Flags: ignoreversion
 Source: "{#StageDir}\examples\*"; DestDir: "{app}\examples"; Components: main; Flags: ignoreversion
 Source: "{#StageDir}\testdll\*"; DestDir: "{app}\testdll"; Components: testdll; Flags: ignoreversion
 
@@ -90,7 +90,7 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,FpEval}"; Flags: no
 
 [UninstallDelete]
 ; 프로그램 폴더만 정리한다. 문서\FpEval 의 평가 결과는 지우지 않는다
-Type: dirifempty; Name: "{app}\algorithm\x64"
+Type: dirifempty; Name: "{app}\algorithm\x86"
 Type: dirifempty; Name: "{app}\algorithm"
 Type: dirifempty; Name: "{app}\examples"
 Type: dirifempty; Name: "{app}\testdll"

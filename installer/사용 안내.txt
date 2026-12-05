@@ -10,8 +10,8 @@ K-NBTC(KISA) 규격 지문인식 DLL을 지문 DB로 평가하고, 결과를 HTM
   FpEvalCli.exe         명령줄 평가 프로그램
   AlgoHost32.exe        32-bit 알고리즘 DLL을 따로 실행하는 프로그램
   AlgoHost64.exe        64-bit 알고리즘 DLL을 따로 실행하는 프로그램
-  algorithm\FpAlgo.dll  우리 팀의 지문인식 알고리즘 DLL (32-bit)
-  algorithm\x64\FpAlgo.dll    같은 알고리즘의 64-bit DLL (점수는 32-bit와 같음)
+  algorithm\FpAlgo.dll  우리 팀의 지문인식 알고리즘 DLL (64-bit)
+  algorithm\x86\FpAlgo.dll    같은 알고리즘의 32-bit DLL (점수는 64-bit와 같음)
   examples\pairs_example.csv  비교쌍 목록 예시 (적힌 쌍만 평가하는 부분 평가)
   testdll\dummy_*.dll   일부러 오작동하는 시험용 DLL (선택 설치)
 
