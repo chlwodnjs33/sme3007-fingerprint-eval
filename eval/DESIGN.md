@@ -86,11 +86,12 @@
 | 호스트 | `AlgorithmHost`, `PipeChannel`, `GuardedBuffer`, `SafeCall` | DLL 격리 실행 |
 | GUI | `AppState` | 단계 사이에 공유하는 상태 (시그널로 변경 알림) |
 | | `MainWindow`, `StepList`, `StepDelegate` | 메인 창과 왼쪽 단계 표시 (완료·진행 중·잠김) |
-| | `SetupPage`, `RulesPage`, `RunPage`, `ResultsPage`, `ReportPage` | 다섯 단계 화면 |
+| | `StepPage` → `SetupPage` / `RulesPage` / `RunPage` / `ResultsPage` / `ReportPage` | 다섯 단계 화면 (제목·설명·버튼을 가상 함수로 알려 줌) |
 | | `EvaluationThread`, `DatabaseLoader` | 평가 실행, DB 읽기·해시 계산 (작업 스레드) |
-| | `Theme`, `Icons`, `TextFormat` | 색·QSS(`FpEval.qss`)·밝은 팔레트(Windows 어두운 모드에서도 같은 화면), 아이콘, 글자 서식 (static 멤버만 있는 클래스) |
-| | `Card`, `StatusLabel`, `MetricTile`, `MetricOptionsBox`, `PathEdit`, `ChartView` | 공통 위젯 |
-| | `PageHeader`, `FieldHint` (← `StatusLabel` 상속) | 단계 머리말(무엇을 하는 단계인지, 다음 단계 버튼)과 입력칸 설명 |
+| | `Theme`, `Icons`, `TextFormat` | 디자인 토큰(색·글자 크기·여백·모서리)과 QSS(`resources/theme.qss`), Pretendard 글꼴, 밝은 팔레트, SVG 아이콘, 글자 서식 (static 멤버만 있는 클래스) |
+| | `PageHeader`, `PageFooter` | 문서 맨 위(단계 · 제목 · 설명 한 줄)와 맨 아래(상태 한 줄 · 이전 / 다음) |
+| | `Card`, `StatusLabel`, `FieldHint` (← `StatusLabel`), `MetricTile`, `EmptyState`, `MetricOptionsBox`, `PathEdit`, `ChartView` | 공통 위젯 (구획, 상태 글, 지표 칸, 빈 상태 안내 …) |
+| | `ScreenshotTour` | `--screenshot`: 빈 상태 · 검증 실패 · 정상 · 오류 감지 화면을 자동으로 찍기 |
 | CLI | `CommandLine`, `UsageError` | 명령줄 해석 |
 
 ### 주요 상속 구조
@@ -191,11 +192,11 @@ classDiagram
 | **기반 클래스 함수 호출** | `InterpolatedEerEstimator::estimate` 가 교차점이 없으면 `FvcEerEstimator::estimate()` 호출 | |
 | **기반 클래스 생성자 상속** | `using Chart::Chart;`, `using ReportWriter::ReportWriter;` | |
 | **가상 함수 / 동적 바인딩** | `loadImage` 는 `ImageReader*` 로 형식별 `read()` 호출, `MetricsCalculator` 는 `EerEstimator*` 로 수식 호출, `ReportGenerator` 는 `ReportWriter` 목록을 차례로 호출, `ReportBuilder` 는 `const MessageTranslator&` 로 번역 | 호출하는 쪽은 실제 종류를 몰라도 됨 |
-| **순수 가상 함수 / 추상 클래스** | `Chart::drawPlot()`, `EnrollRule::select()`, `ReportWriter::write()` | |
+| **순수 가상 함수 / 추상 클래스** | `Chart::drawPlot()`, `EnrollRule::select()`, `ReportWriter::write()`, `StepPage::title()` | |
 | **인터페이스 클래스** | `Canvas`, `ImageReader`, `MessageTranslator` (데이터 멤버 없음 + 순수 가상 함수 + 가상 소멸자) | 강의 07의 설계 규칙 그대로 |
 | **가상 소멸자** | 모든 다형적 기반 클래스 (`virtual ~Canvas() = default;` …) | 기반 포인터로 지워도 안전 |
 | **override / final** | 모든 재정의에 `override`, 더 이상 상속하지 않는 클래스는 `final` | |
-| **템플릿 메서드 패턴** | `Chart::draw()` 가 공통 순서(내용 → 제목·테두리 → 축 이름)를 정하고 내용만 파생 클래스가 그림 | |
+| **템플릿 메서드 패턴** | `Chart::draw()` 가 공통 순서(내용 → 제목·테두리 → 축 이름)를 정하고 내용만 파생 클래스가 그림. `MainWindow::buildDocument()` 가 화면 틀(머리말 → 내용 → 이전/다음)을 정하고 글과 버튼은 `StepPage` 파생 클래스가 채움 | |
 | **연산자 오버로딩 `<<` `>>`** | `CsvLine << 값`, `MessageWriter << 값`, `MessageReader >> 값`, `std::ostream << CallStatus` | 스트림처럼 쓰기 |
 | **연산자 오버로딩 `[]`** | `IniFile::operator[]` (const 버전은 읽기, 비const 버전은 쓰기), `CsvRow::operator[]` (열 이름) | |
 | **연산자 오버로딩 `()`** | `LogScale` 함수 객체 (그래프 로그 눈금 변환) | |

@@ -14,6 +14,7 @@ public:
     QString path() const { return m_edit->text(); }
     void setPath(const QString& path);  // 화면에는 Windows 경로 구분자(\)로 보여 준다
     void setPlaceholder(const QString& text) { m_edit->setPlaceholderText(text); }
+    void setError(bool error);  // 잘못된 값이면 빨간 테두리 (이유는 아래 줄의 글로 보여 준다)
 
 signals:
     void pathChanged(const QString& path);  // 찾아보기로 골랐거나 직접 입력을 마쳤을 때

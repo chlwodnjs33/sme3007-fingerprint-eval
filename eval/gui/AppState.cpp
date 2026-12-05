@@ -46,12 +46,12 @@ void AppState::setDll(const QString& path) {
                 hostProblem = uiText(e.what());
             }
             if (!missing.isEmpty()) {
-                m_dll.message = tr("%1-bit DLL, 필수 함수 없음: %2").arg(m_dll.bits).arg(missing.join(", "));
+                m_dll.message = tr("%1비트 DLL, 필수 함수 없음: %2").arg(m_dll.bits).arg(missing.join(", "));
             } else if (!hostProblem.isEmpty()) {
-                m_dll.message = tr("%1-bit DLL, 실행 호스트 없음: %2").arg(m_dll.bits).arg(hostProblem);
+                m_dll.message = tr("%1비트 DLL, 실행 호스트 없음: %2").arg(m_dll.bits).arg(hostProblem);
             } else {
                 m_dll.ok = true;
-                m_dll.message = tr("%1-bit DLL · KISA_Enroll / KISA_Attempt / KISA_Compare 확인 · SHA-256 %2…")
+                m_dll.message = tr("%1비트 DLL · KISA 함수 3개 확인 · SHA-256 %2…")
                                     .arg(m_dll.bits)
                                     .arg(qs(fpe::Sha256::ofFile(qpath(path))).left(16));
             }
@@ -187,7 +187,7 @@ bool AppState::readyToRun(QString* why) const {
     if (isDatabaseLoading()) return notReady(tr("테스트 DB의 영상을 읽는 중입니다…"));
     if (!m_database) return notReady(tr("1단계에서 테스트 DB 폴더를 선택하세요."));
     if (!m_plan || m_plan->comparisons.empty()) return notReady(tr("시험 계획에 비교가 없습니다. 2단계에서 규칙을 확인하세요."));
-    if (m_folders.output.isEmpty()) return notReady(tr("1단계에서 평가 로그 저장 폴더를 선택하세요."));
+    if (m_folders.output.isEmpty()) return notReady(tr("1단계에서 평가 결과 폴더를 고르세요."));
     return true;
 }
 

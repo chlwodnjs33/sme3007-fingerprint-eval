@@ -1,0 +1,123 @@
+/* FpEval 화면 스타일 — 디자인 방향 "시험 성적서".
+   @이름은 Theme.cpp의 디자인 토큰(색 · 크기)으로 바뀐다. 여기에 색이나 크기 값을 직접 쓰지 않는다.
+   여백은 4의 배수(@space4 ~ @space32)만 쓴다. */
+
+QWidget { color: @text; font-size: @fontBody; }
+QMainWindow, #desk { background: @surface; }
+QToolTip { color: @text; background: @card; border: 1px solid @line; padding: @space4 @space8; }
+
+/* ---- 메뉴 */
+QMenuBar { background: @surface; border-bottom: 1px solid @line; padding: 0 @space8; }
+QMenuBar::item { padding: @space4 @space8; background: transparent; }
+QMenuBar::item:selected { background: @card; }
+QMenu { background: @card; border: 1px solid @line; padding: @space4 0; }
+QMenu::item { padding: @space4 @space24 @space4 @space16; }
+QMenu::item:selected { background: @accentSoft; color: @text; }
+
+/* ---- 왼쪽: 제품 이름과 단계 목차 */
+#index { background: @surface; }
+#brand { font-size: @fontValue; font-weight: 700; }
+#brandSub { color: @muted; font-size: @fontSmall; }
+#steps { background: transparent; border: none; outline: 0; }
+#indexFoot { color: @muted; font-size: @fontSmall; }
+
+/* ---- 문서(종이): 머리말 → 내용 → 아래 이전/다음 */
+#paper { background: @card; border: 1px solid @line; border-radius: @radiusPaper; }
+#pageHeader { border-bottom: 2px solid @text; }
+#pageStep { color: @accent; font-size: @fontSmall; font-weight: 600; }
+#pageTitle { font-size: @fontTitle; font-weight: 700; }
+#pageDesc { color: @muted; }
+#pageScroll, #pageScroll > QWidget > QWidget { background: @card; border: none; }
+#pageFooter { border-top: 1px solid @line; }
+#footerSummary { color: @muted; font-size: @fontSmall; }
+
+/* ---- 구획: 상자 대신 가는 선으로 나눈다 */
+#section { border: none; border-bottom: 1px solid @hair; }
+#section[last="true"] { border-bottom: none; }
+#sectionTitle { font-size: @fontSection; font-weight: 700; }
+#sectionDesc { color: @muted; font-size: @fontSmall; }
+#fieldHint { color: @muted; font-size: @fontSmall; }
+#hint { color: @muted; font-size: @fontSmall; }
+
+/* ---- 입력칸: 모두 같은 높이와 테두리. 잘못된 값은 빨간 테두리 + 옅은 빨강 바탕 (글자로도 이유를 보여 준다) */
+QLineEdit, QSpinBox, QComboBox {
+    min-height: 28px; padding: 0 @space8; border: 1px solid @line; border-radius: @radius; background: @card;
+    selection-background-color: @accent; selection-color: @card;
+}
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus { border-color: @accent; }
+QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled { background: @field; color: @muted; }
+QLineEdit[state="error"] { border-color: @error; background: @errorSoft; }
+QLineEdit[state="ok"] { border-color: @line; }
+QComboBox::drop-down { border: none; width: @space24; }
+QComboBox::down-arrow { image: url(:/icons/chevron-down.svg); width: 12px; height: 12px; }
+QSpinBox { padding-right: @space24; }
+QSpinBox::up-button, QSpinBox::down-button { subcontrol-origin: border; width: 20px; border: none; border-left: 1px solid @hair; background: transparent; }
+QSpinBox::up-button { subcontrol-position: top right; }
+QSpinBox::down-button { subcontrol-position: bottom right; }
+QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: @field; }
+QSpinBox::up-arrow { image: url(:/icons/chevron-up.svg); width: 10px; height: 10px; }
+QSpinBox::down-arrow { image: url(:/icons/chevron-down.svg); width: 10px; height: 10px; }
+QComboBox QAbstractItemView { border: 1px solid @line; background: @card; selection-background-color: @accentSoft; selection-color: @text; outline: 0; }
+QCheckBox { spacing: @space8; }
+
+/* ---- 버튼 3종: 기본(보조) / 주(primary, 화면에 하나) / 위험(danger). 비활성은 종류와 상관없이 같은 회색 */
+QPushButton, QToolButton {
+    min-height: 28px; padding: 0 @space12; border: 1px solid @line; border-radius: @radius; background: @card; font-weight: 600;
+}
+QPushButton:hover, QToolButton:hover { background: @field; }
+QPushButton:pressed, QToolButton:pressed { background: @line; }
+QPushButton#primary { background: @accent; color: @card; border: 1px solid @accent; padding: 0 @space16; }
+QPushButton#primary:hover { background: @text; border-color: @text; }
+QPushButton#danger { color: @error; border-color: @error; }
+QPushButton#danger:hover { background: @errorSoft; }
+QPushButton:disabled, QPushButton#primary:disabled, QPushButton#danger:disabled, QToolButton:disabled {
+    color: @faint; background: @field; border: 1px solid @hair;
+}
+
+/* ---- 표와 탭: 성적서처럼 머리 아래 진한 선, 행 사이 가는 선 */
+QTableWidget, QListWidget, QPlainTextEdit { border: 1px solid @hair; background: @card; gridline-color: @hair; outline: 0; }
+QTableWidget { alternate-background-color: @card; selection-background-color: @accentSoft; selection-color: @text; }
+QListWidget::item { padding: @space4 @space8; border-bottom: 1px solid @hair; }
+QListWidget::item:selected { background: @accentSoft; color: @text; }
+QHeaderView::section {
+    background: @card; color: @muted; border: none; border-bottom: 1px solid @text; padding: @space4 @space8;
+    font-size: @fontSmall; font-weight: 600;
+}
+QTabWidget::pane { border: none; border-top: 1px solid @line; }
+QTabBar::tab { padding: @space8 @space12; margin-right: @space4; color: @muted; border: none; border-bottom: 2px solid transparent; }
+QTabBar::tab:selected { color: @text; font-weight: 700; border-bottom: 2px solid @text; }
+QTabBar::tab:hover { color: @text; }
+#log { font-size: @fontSmall; }
+
+/* ---- 진행 막대 */
+QProgressBar { border: none; border-radius: @radius; background: @field; height: 8px; text-align: center; color: transparent; }
+QProgressBar::chunk { background: @accent; border-radius: @radius; }
+#phase { font-size: @fontSection; font-weight: 700; }
+#percent { font-size: @fontValue; font-weight: 700; color: @accent; }
+
+/* ---- 지표 칸: 판정 요약 띠와 실행 화면의 오류 수. 칸 사이는 세로 가는 선 */
+#summaryStrip { border-top: 1px solid @line; border-bottom: 1px solid @line; }
+#tile { border: none; border-left: 1px solid @hair; }
+#tile[first="true"] { border-left: none; }
+#tileCaption { color: @muted; font-size: @fontSmall; font-weight: 600; }
+#tileValue { font-size: @fontValue; font-weight: 700; }
+#tile[tone="accent"] #tileValue { color: @accent; font-size: @fontHero; }
+#tile[tone="ok"] #tileValue, #tile[tone="ok"] #tileNote { color: @ok; }
+#tile[tone="warning"] #tileValue, #tile[tone="warning"] #tileNote { color: @warning; }
+#tile[tone="error"] #tileValue, #tile[tone="error"] #tileNote { color: @error; }
+#tile[tone="dim"] #tileValue { color: @faint; }
+#tileNote { color: @muted; font-size: @fontSmall; }
+
+/* ---- 빈 상태 · 미리보기 */
+#emptyState { border: 1px dashed @line; border-radius: @radiusPaper; background: @card; }
+#emptyTitle { font-size: @fontSection; font-weight: 700; }
+#emptyText { color: @muted; }
+#preview { border: 1px solid @hair; background: @field; color: @muted; }
+
+/* ---- 스크롤 막대: 얇게 */
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: @line; border-radius: 4px; min-height: 32px; margin: 2px; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
+QScrollBar::handle:horizontal { background: @line; border-radius: 4px; min-width: 32px; margin: 2px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }

@@ -1,11 +1,11 @@
 # Qt 6 Widgets GUI 평가 프로그램 (FpEval.exe)
 set(CMAKE_AUTOMOC ON)  # Q_OBJECT 클래스의 시그널/슬롯 코드를 Qt moc가 자동 생성
-set(CMAKE_AUTORCC ON)  # FpEval.qrc(스타일시트)를 실행 파일 안에 넣는다
+set(CMAKE_AUTORCC ON)  # resources/FpEval.qrc(스타일시트 · 글꼴 · 아이콘)를 실행 파일 안에 넣는다
 add_executable(FpEval WIN32
   main.cpp
   QtConvert.h
   AppState.h AppState.cpp
-  FpEval.qrc FpEval.qss
+  resources/FpEval.qrc resources/theme.qss
   Theme.h Theme.cpp
   Icons.h Icons.cpp
   TextFormat.h TextFormat.cpp
@@ -13,7 +13,10 @@ add_executable(FpEval WIN32
   ChartView.h ChartView.cpp
   Card.h Card.cpp
   FieldHint.h FieldHint.cpp
+  StepPage.h
   PageHeader.h PageHeader.cpp
+  PageFooter.h PageFooter.cpp
+  EmptyState.h EmptyState.cpp
   StatusLabel.h StatusLabel.cpp
   MetricTile.h MetricTile.cpp
   StepDelegate.h StepDelegate.cpp
@@ -27,6 +30,7 @@ add_executable(FpEval WIN32
   ResultsPage.h ResultsPage.cpp
   ReportPage.h ReportPage.cpp
   MainWindow.h MainWindow.cpp
+  ScreenshotTour.h ScreenshotTour.cpp
 )
 fp_add_version_info(FpEval FILE FpEval.exe PRODUCT "FpEval 지문인식 성능 평가"
   DESCRIPTION "FpEval 지문인식 알고리즘 성능 평가 프로그램" ICON "${CMAKE_CURRENT_SOURCE_DIR}/FpEval.ico")

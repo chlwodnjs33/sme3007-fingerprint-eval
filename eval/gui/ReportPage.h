@@ -9,17 +9,23 @@
 #include <vector>
 
 #include "AppState.h"
+#include "StepPage.h"
 #include "PathEdit.h"
 #include "StatusLabel.h"
 #include "eval/ReportOptions.h"
 
-class ReportPage : public QWidget {
+class ReportPage : public StepPage {
     Q_OBJECT
 public:
     explicit ReportPage(AppState* state, QWidget* parent = nullptr);
 
+    // [가상 함수 재정의] 문서 틀(MainWindow)에 들어갈 제목과 설명
+    QString title() const override { return tr("리포트"); }
+    QString description() const override { return tr("결과를 HTML · Word 문서로 정리하고 그래프를 SVG · PDF · EMF 벡터 파일로 따로 저장합니다."); }
+    QList<QWidget*> footerActions() override { return {m_generate}; }  // 이 화면의 주 버튼은 아래쪽에
+    void generate();  // "리포트 만들기" 버튼과 같은 동작 (자동 화면 찍기에서도 부른다)
+
 private:
-    void generate();
     void refresh();
     QString reportFolder() const;
 

@@ -10,12 +10,18 @@
 #include <QWidget>
 
 #include "AppState.h"
+#include "StepPage.h"
 #include "StatusLabel.h"
 
-class RulesPage : public QWidget {
+class RulesPage : public StepPage {
     Q_OBJECT
 public:
     explicit RulesPage(AppState* state, QWidget* parent = nullptr);
+
+    // [가상 함수 재정의] 문서 틀(MainWindow)에 들어갈 제목과 설명
+    QString title() const override { return tr("시험 규칙"); }
+    QString description() const override { return tr("어떤 영상을 등록하고 어떤 영상끼리 비교할지 정합니다. 본인 비교로 FNMR을, 타인 비교로 FMR을 잽니다."); }
+    QString nextLabel() const override { return tr("다음: 실행"); }
 
 private:
     void applyPreset(int index);

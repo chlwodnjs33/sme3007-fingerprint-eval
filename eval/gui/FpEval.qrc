@@ -1,6 +1,0 @@
-<!-- Qt 리소스: 실행 파일 안에 넣는 파일 (:/FpEval.qss 로 읽는다) -->
-<RCC>
-  <qresource prefix="/">
-    <file>FpEval.qss</file>
-  </qresource>
-</RCC>

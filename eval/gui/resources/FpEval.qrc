@@ -1,0 +1,29 @@
+<!DOCTYPE RCC>
+<!-- 실행 파일 안에 넣는 자원: 화면 스타일, 글꼴, 아이콘. 출처와 라이선스는 resources/README.md -->
+<RCC version="1.0">
+  <qresource prefix="/">
+    <file>theme.qss</file>
+    <file>fonts/Pretendard-Regular.otf</file>
+    <file>fonts/Pretendard-SemiBold.otf</file>
+    <file>fonts/Pretendard-Bold.otf</file>
+    <file>icons/check.svg</file>
+    <file>icons/chevron-down.svg</file>
+    <file>icons/chevron-up.svg</file>
+    <file>icons/crash.svg</file>
+    <file>icons/document.svg</file>
+    <file>icons/fail.svg</file>
+    <file>icons/folder.svg</file>
+    <file>icons/info.svg</file>
+    <file>icons/load.svg</file>
+    <file>icons/mismatch.svg</file>
+    <file>icons/next.svg</file>
+    <file>icons/ok.svg</file>
+    <file>icons/play.svg</file>
+    <file>icons/prev.svg</file>
+    <file>icons/process.svg</file>
+    <file>icons/retry.svg</file>
+    <file>icons/save.svg</file>
+    <file>icons/stop.svg</file>
+    <file>icons/timeout.svg</file>
+  </qresource>
+</RCC>

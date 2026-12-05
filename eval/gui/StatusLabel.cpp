@@ -18,8 +18,10 @@ void StatusLabel::show(const QString& text, Kind kind) {
                              : kind == Kind::Warning ? Theme::Role::Warning
                              : kind == Kind::Error   ? Theme::Role::Error
                                                      : Theme::Role::Muted;
-    const char* mark = kind == Kind::Ok ? "✔ " : kind == Kind::Warning ? "⚠ " : kind == Kind::Error ? "✖ " : "";
-    setText(QString("<span style='color:%1'>%2%3</span>").arg(Theme::hex(role), mark, text.toHtmlEscaped()));
+    // 색만으로 구분하지 않도록 기호를 함께 붙인다 (통과 ✓, 주의 !, 오류 ×)
+    const char* mark = kind == Kind::Ok ? "✓" : kind == Kind::Warning ? "!" : kind == Kind::Error ? "×" : "";
+    const QString prefix = *mark ? QString("<b>%1</b>&nbsp;&nbsp;").arg(QString::fromUtf8(mark)) : QString();
+    setText(QString("<span style='color:%1'>%2%3</span>").arg(Theme::hex(role), prefix, text.toHtmlEscaped()));
 }
 
 QSize StatusLabel::sizeHint() const {

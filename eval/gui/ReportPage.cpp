@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QDesktopServices>
+#include <QDir>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -9,6 +10,7 @@
 #include <QMessageBox>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <algorithm>
 
 #include "Card.h"
 #include "Icons.h"
@@ -17,75 +19,91 @@
 #include "eval/Errors.h"
 #include "eval/ReportGenerator.h"
 
-ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
+ReportPage::ReportPage(AppState* state, QWidget* parent) : StepPage(parent), m_state(state) {
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
-    outer->setSpacing(14);
+    outer->setSpacing(Theme::space(Theme::Space::XXL));  // 왼쪽(설정)과 오른쪽(만든 파일) 사이
     auto* left = new QVBoxLayout;
-    left->setSpacing(14);
+    left->setSpacing(0);
 
     // ---- 리포트 항목 (명세: 성능 리포트 항목 선택, 항목별 on/off)
     auto* itemCard = new Card(tr("리포트 항목"), this);
     itemCard->setDescription(tr("리포트에 넣을 지표와 그래프를 고릅니다. 끈 항목은 문서에서 빠집니다."));
     auto* grid = new QGridLayout(itemCard->body());
     grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(Theme::space(Theme::Space::XL));
+    grid->setVerticalSpacing(Theme::space(Theme::Space::S));
+    // 항목을 성격별 네 묶음으로 나눠 세 열에 놓는다 (21개를 한 덩어리로 늘어놓지 않게)
     struct Definition {
         const char* label;
         bool fpe::ReportItems::*field;
+        int group;  // 0 오류율, 1 시간 · 크기 · 판정, 2 그래프, 3 문서 구성
     };
     const Definition definitions[] = {
-        {"평가 개요 (알고리즘·DB·규칙·환경)", &fpe::ReportItems::overview},
-        {"FTE (등록 실패율)", &fpe::ReportItems::fte},
-        {"FTA (인식 템플릿 실패율)", &fpe::ReportItems::fta},
-        {"REJ (본인 · 타인 비교 거부율)", &fpe::ReportItems::rej},
-        {"EER", &fpe::ReportItems::eer},
-        {"EER*", &fpe::ReportItems::eerStar},
-        {"ZeroFMR", &fpe::ReportItems::zeroFmr},
-        {"ZeroFNMR", &fpe::ReportItems::zeroFnmr},
-        {"FMR100", &fpe::ReportItems::fmr100},
-        {"FMR1000", &fpe::ReportItems::fmr1000},
-        {"등록 시간", &fpe::ReportItems::enrollTime},
-        {"매칭 시간 (전체·본인·타인)", &fpe::ReportItems::matchTime},
-        {"템플릿 크기 (평균·최대)", &fpe::ReportItems::templateSize},
-        {"시도 횟수 (N_G, N_EF, N_MF …)", &fpe::ReportItems::counts},
-        {"K-NBTC 인증 기준 판정", &fpe::ReportItems::verdict},
-        {"DET 곡선", &fpe::ReportItems::det},
-        {"점수 분포", &fpe::ReportItems::distribution},
-        {"FMR(t) · FNMR(t) 곡선", &fpe::ReportItems::errorRates},
-        {"ROC 곡선", &fpe::ReportItems::roc},
-        {"오류 · 이상 동작 목록", &fpe::ReportItems::failures},
-        {"부록: 적용 수식", &fpe::ReportItems::formulas},
+        {"평가 개요 (알고리즘·DB·규칙·환경)", &fpe::ReportItems::overview, 3},
+        {"FTE (등록 실패율)", &fpe::ReportItems::fte, 0},
+        {"FTA (인식 템플릿 실패율)", &fpe::ReportItems::fta, 0},
+        {"REJ (본인 · 타인 비교 거부율)", &fpe::ReportItems::rej, 0},
+        {"EER", &fpe::ReportItems::eer, 0},
+        {"EER*", &fpe::ReportItems::eerStar, 0},
+        {"ZeroFMR", &fpe::ReportItems::zeroFmr, 0},
+        {"ZeroFNMR", &fpe::ReportItems::zeroFnmr, 0},
+        {"FMR100", &fpe::ReportItems::fmr100, 0},
+        {"FMR1000", &fpe::ReportItems::fmr1000, 0},
+        {"등록 시간", &fpe::ReportItems::enrollTime, 1},
+        {"매칭 시간 (전체·본인·타인)", &fpe::ReportItems::matchTime, 1},
+        {"템플릿 크기 (평균·최대)", &fpe::ReportItems::templateSize, 1},
+        {"시도 횟수 (N_G, N_EF, N_MF …)", &fpe::ReportItems::counts, 1},
+        {"K-NBTC 인증 기준 판정", &fpe::ReportItems::verdict, 1},
+        {"DET 곡선", &fpe::ReportItems::det, 2},
+        {"점수 분포", &fpe::ReportItems::distribution, 2},
+        {"FMR(t) · FNMR(t) 곡선", &fpe::ReportItems::errorRates, 2},
+        {"ROC 곡선", &fpe::ReportItems::roc, 2},
+        {"오류 · 이상 동작 목록", &fpe::ReportItems::failures, 3},
+        {"부록: 적용 수식", &fpe::ReportItems::formulas, 3},
     };
-    int index = 0;
-    for (const Definition& d : definitions) {
-        auto* box = new QCheckBox(tr(d.label), this);
-        box->setChecked(true);
-        grid->addWidget(box, index % 11, index / 11);  // 두 열로 나누어 놓는다
-        m_items.push_back({box, d.field});
-        ++index;
+    const char* groupNames[] = {"오류율", "시간 · 크기 · 판정", "그래프", "문서 구성"};
+    const int columnOf[] = {0, 1, 2, 2};  // 묶음 → 열
+    int nextRow[3] = {0, 0, 0};
+    for (int g = 0; g < 4; ++g) {
+        const int column = columnOf[g];
+        if (nextRow[column] > 0) grid->setRowMinimumHeight(nextRow[column]++, Theme::space(Theme::Space::S));  // 묶음 사이 여백
+        auto* heading = new QLabel(tr(groupNames[g]), this);
+        heading->setObjectName("tileCaption");
+        grid->addWidget(heading, nextRow[column]++, column);
+        for (const Definition& d : definitions) {
+            if (d.group != g) continue;
+            auto* box = new QCheckBox(tr(d.label), this);
+            box->setChecked(true);
+            grid->addWidget(box, nextRow[column]++, column);
+            m_items.push_back({box, d.field});
+        }
     }
+    const int lastRow = std::max({nextRow[0], nextRow[1], nextRow[2]});
     auto* allRow = new QHBoxLayout;
+    allRow->setSpacing(Theme::space(Theme::Space::S));
     auto* selectAll = new QPushButton(tr("모두 선택"), this);
     auto* selectNone = new QPushButton(tr("모두 해제"), this);
     allRow->addWidget(selectAll);
     allRow->addWidget(selectNone);
     allRow->addStretch(1);
-    grid->addLayout(allRow, 11, 0, 1, 2);
+    grid->addLayout(allRow, lastRow, 0, 1, 3);
     left->addWidget(itemCard);
 
     // ---- 적용 수식 (명세: 특정 항목은 적용 수식 선택). 결과 화면의 선택과 같은 값이다.
-    auto* formulaCard = new Card(tr("적용 수식"), this);
+    auto* formulaCard = new Card(tr("적용 수식"), this, Card::Layout::Side);
     auto* formulaLayout = new QVBoxLayout(formulaCard->body());
     formulaLayout->setContentsMargins(0, 0, 0, 0);
     formulaLayout->addWidget(new MetricOptionsBox(m_state, this));
-    auto* formulaHint = new QLabel(tr("결과 화면에서 고른 수식과 같습니다. 리포트의 지표와 부록 \"적용 수식\"에 이 선택이 그대로 들어갑니다."), this);
+    auto* formulaHint = new QLabel(tr("결과 화면의 선택과 같은 값입니다. 리포트의 지표와 부록에 이 선택이 그대로 들어갑니다."), this);
     formulaHint->setObjectName("hint");
     formulaHint->setWordWrap(true);
     formulaLayout->addWidget(formulaHint);
     left->addWidget(formulaCard);
 
     // ---- 형식과 출력
-    auto* formatCard = new Card(tr("형식 및 출력"), this);
+    auto* formatCard = new Card(tr("형식 및 출력"), this, Card::Layout::Side);
+    formatCard->setLast(true);
     formatCard->setDescription(tr("만들 문서 형식과 제목, 저장 위치를 정합니다."));
     auto* form = new QFormLayout(formatCard->body());
     form->setContentsMargins(0, 0, 0, 0);
@@ -131,10 +149,10 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
     auto* outputLayout = new QVBoxLayout(outputCard->body());
     outputLayout->setContentsMargins(0, 0, 0, 0);
     auto* buttons = new QHBoxLayout;
+    // "리포트 만들기"는 이 화면의 주 버튼: 아래쪽 이전 버튼 옆에 놓인다 (footerActions)
     m_generate = new QPushButton(Icons::make(Icons::Kind::Document, Theme::color(Theme::Role::Card)), tr("리포트 만들기"), this);
     m_generate->setObjectName("primary");
-    m_openFolder = new QPushButton(Icons::make(Icons::Kind::Folder), tr("폴더 열기"), this);
-    buttons->addWidget(m_generate);
+    m_openFolder = new QPushButton(Icons::make(Icons::Kind::Folder), tr("리포트 폴더 열기"), this);
     buttons->addWidget(m_openFolder);
     buttons->addStretch(1);
     m_status = new StatusLabel(this);
@@ -143,6 +161,7 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
     outputLayout->addLayout(buttons);
     outputLayout->addWidget(m_status);
     outputLayout->addWidget(m_files, 1);
+    outputCard->setLast(true);
     outer->addWidget(outputCard, 2);
 
     connect(selectAll, &QPushButton::clicked, this, [this] {
@@ -174,8 +193,10 @@ void ReportPage::refresh() {
     m_generate->setEnabled(haveResult);
     m_openFolder->setEnabled(haveResult);
     m_files->clear();
-    if (haveResult) m_status->show(tr("평가 결과: %1").arg(pathq(m_state->result().run->runDir)), StatusLabel::Kind::Neutral);
-    else m_status->show(tr("평가 결과가 없습니다. 3단계에서 평가를 실행하거나 결과 화면에서 이전 결과를 불러오세요."), StatusLabel::Kind::Neutral);
+    m_generate->setToolTip(haveResult ? QString() : tr("평가 결과가 있어야 리포트를 만들 수 있습니다."));
+    m_status->setToolTip(haveResult ? reportFolder() : QString());
+    if (haveResult) m_status->show(tr("저장할 곳: %1 폴더").arg(QDir(reportFolder()).dirName()), StatusLabel::Kind::Neutral);
+    else m_status->show(tr("평가 결과가 없습니다. 3단계에서 평가를 실행하거나, 결과 화면에서 이전 결과를 불러오세요."), StatusLabel::Kind::Warning);
 }
 
 void ReportPage::generate() {
@@ -209,11 +230,15 @@ void ReportPage::generate() {
     }
     QStringList made;
     for (const fpe::fs::path& file : files.all) {
-        auto* item = new QListWidgetItem(pathq(file.filename()) + "   —   " + pathq(file.parent_path()), m_files);
+        // 이름만 보여 주고 (폴더는 위 줄에 한 번), 전체 경로는 풍선 도움말로
+        const QString relative = pathq(file.parent_path().filename() == "figures" ? fpe::fs::path("figures") / file.filename() : file.filename());
+        auto* item = new QListWidgetItem(Icons::make(Icons::Kind::Document, Theme::color(Theme::Role::Muted)), relative, m_files);
         item->setData(Qt::UserRole, pathq(file));
+        item->setToolTip(pathq(file));
         made << pathq(file);
     }
     m_state->setReportFiles(made);  // 사이드바 5단계에 "완료" 표시
     m_status->show(tr("파일 %1개를 만들었습니다. 두 번 클릭하면 열립니다.").arg(files.all.size()), StatusLabel::Kind::Ok);
+    m_status->setToolTip(reportFolder());
     if (!files.html.empty()) QDesktopServices::openUrl(QUrl::fromLocalFile(pathq(files.html)));
 }

@@ -25,19 +25,20 @@ const fpe::PlanRules::Preset kPresets[] = {fpe::PlanRules::Preset::FvcProtocol, 
 constexpr int kCustomPreset = 3;
 }  // namespace
 
-RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
+RulesPage::RulesPage(AppState* state, QWidget* parent) : StepPage(parent), m_state(state) {
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
-    outer->setSpacing(14);
+    outer->setSpacing(Theme::space(Theme::Space::XXL));  // 왼쪽(규칙)과 오른쪽(계획) 사이
     auto* left = new QVBoxLayout;
-    left->setSpacing(14);
+    left->setSpacing(0);  // 구획 사이는 구획 자신의 여백과 가는 선
 
     // ---- 시험 규칙
     auto* rulesCard = new Card(tr("시험 규칙"), this);
     rulesCard->setDescription(tr("\"규칙 묶음\"에서 자주 쓰는 방식을 고르거나, 아래 항목을 직접 바꿉니다. 처음이면 FVC 프로토콜을 권장합니다."));
     auto* grid = new QGridLayout(rulesCard->body());
     grid->setContentsMargins(0, 0, 0, 0);
-    grid->setHorizontalSpacing(10);
+    grid->setHorizontalSpacing(Theme::space(Theme::Space::M));
+    grid->setVerticalSpacing(Theme::space(Theme::Space::S));
     m_preset = new QComboBox(this);
     m_preset->addItems({tr("FVC 프로토콜 (본인 i<j 전체, 타인 첫 장끼리)"), tr("전체 조합 (모든 순서쌍)"),
                         tr("손가락당 1장 등록 + 나머지 전부 비교"), tr("사용자 정의")});
@@ -108,7 +109,7 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     left->addWidget(rulesCard);
 
     // ---- 계획 파일
-    auto* fileCard = new Card(tr("계획 파일 (재현 · 부분 평가)"), this);
+    auto* fileCard = new Card(tr("시험 계획 파일"), this);
     fileCard->setDescription(tr("같은 시험을 그대로 다시 하거나, 목록에 적은 쌍만 평가할 때 씁니다."));
     auto* fileLayout = new QVBoxLayout(fileCard->body());
     fileLayout->setContentsMargins(0, 0, 0, 0);
@@ -151,6 +152,7 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     partialLayout->addWidget(new QLabel("~", this));
     partialLayout->addWidget(m_partialLast);
     partialLayout->addWidget(m_partialInfo, 1);
+    partialCard->setLast(true);
     left->addWidget(partialCard);
     left->addStretch(1);
     outer->addLayout(left, 3);
@@ -169,9 +171,13 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     m_preview->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_preview->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_preview->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    m_preview->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_preview->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    m_preview->verticalHeader()->setDefaultSectionSize(28);
     m_preview->setAlternatingRowColors(true);
     previewLayout->addWidget(m_summary);
     previewLayout->addWidget(m_preview, 1);
+    previewCard->setLast(true);
     outer->addWidget(previewCard, 2);
 
     // ---- 시그널 연결
