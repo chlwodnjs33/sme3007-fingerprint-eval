@@ -1,0 +1,15 @@
+# 비교쌍 목록 예시 (FVC 파일 이름 규칙: <손가락>_<순번>.tif)
+# 한 줄에 "등록 영상,인식 영상"을 적는다. 파일에 적힌 쌍만 평가하고 실행 순서는 시험 규칙의 시드로 섞는다.
+# kind 열(genuine 또는 impostor)은 적지 않아도 된다. 적으면 손가락 번호와 맞는지 확인한다.
+# 사용: FpEval 2단계 "계획 · 비교쌍 목록 불러오기", 또는 FpEvalCli --plan pairs_example.csv
+kind,enroll,probe
+genuine,101_1,101_2
+genuine,101_1,101_3
+genuine,102_1,102_2
+genuine,103_1,103_4
+genuine,104_2,104_5
+impostor,101_1,102_1
+impostor,102_1,103_1
+impostor,103_1,104_1
+impostor,104_1,105_1
+impostor,105_1,101_1

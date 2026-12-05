@@ -64,7 +64,7 @@ Name: "custom"; Description: "사용자 지정"; Flags: iscustom
 
 [Components]
 Name: "main"; Description: "평가 프로그램 (FpEval, FpEvalCli, 실행 호스트)"; Types: full compact custom; Flags: fixed
-Name: "algorithm"; Description: "우리 팀 지문인식 알고리즘 DLL (FpAlgo.dll, 32-bit)"; Types: full compact custom
+Name: "algorithm"; Description: "우리 팀 지문인식 알고리즘 DLL (FpAlgo.dll, 32-bit + 64-bit)"; Types: full compact custom
 Name: "testdll"; Description: "오류 감지 시험용 DLL (일부러 오작동하는 dummy_*.dll 10종)"; Types: full
 
 [Tasks]
@@ -74,7 +74,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#StageDir}\app\*"; DestDir: "{app}"; Components: main; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\docs\사용 안내.txt"; DestDir: "{app}"; Components: main; Flags: ignoreversion isreadme
 Source: "{#StageDir}\docs\*"; Excludes: "사용 안내.txt"; DestDir: "{app}"; Components: main; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#StageDir}\algorithm\*"; DestDir: "{app}\algorithm"; Components: algorithm; Flags: ignoreversion
+Source: "{#StageDir}\algorithm\FpAlgo.dll"; DestDir: "{app}\algorithm"; Components: algorithm; Flags: ignoreversion
+Source: "{#StageDir}\algorithm\x64\FpAlgo.dll"; DestDir: "{app}\algorithm\x64"; Components: algorithm; Flags: ignoreversion
+Source: "{#StageDir}\examples\*"; DestDir: "{app}\examples"; Components: main; Flags: ignoreversion
 Source: "{#StageDir}\testdll\*"; DestDir: "{app}\testdll"; Components: testdll; Flags: ignoreversion
 
 [Icons]
@@ -88,6 +90,8 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,FpEval}"; Flags: no
 
 [UninstallDelete]
 ; 프로그램 폴더만 정리한다. 문서\FpEval 의 평가 결과는 지우지 않는다
+Type: dirifempty; Name: "{app}\algorithm\x64"
 Type: dirifempty; Name: "{app}\algorithm"
+Type: dirifempty; Name: "{app}\examples"
 Type: dirifempty; Name: "{app}\testdll"
 Type: dirifempty; Name: "{app}"

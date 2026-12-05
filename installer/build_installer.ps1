@@ -39,6 +39,7 @@ if (-not $SkipBuild) {
         }
         cmake --build build-x64 --config Release
     }
+    if (-not (Test-Path "build-x64\Release\FpAlgo.dll")) { throw "64-bit FpAlgo.dll 이 없습니다 (build-x64\Release)" }
     Invoke-Step "단위 테스트" { & "build-x64\eval\Release\evaltests.exe" }
     if (Test-Path "data") {
         Invoke-Step "KISA DLL 호출 검사" { & "build-win32\Release\dllcheck.exe" "build-win32\Release\FpAlgo.dll" "data" }
@@ -49,7 +50,7 @@ if (-not $SkipBuild) {
 $stage = Join-Path $root "build-installer\stage"
 Invoke-Step "파일 모으기 ($stage)" {
     if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
-    foreach ($dir in "app", "algorithm", "testdll", "docs\licenses") { New-Item -ItemType Directory -Force (Join-Path $stage $dir) | Out-Null }
+    foreach ($dir in "app", "algorithm", "algorithm\x64", "testdll", "examples", "docs\licenses") { New-Item -ItemType Directory -Force (Join-Path $stage $dir) | Out-Null }
 
     # 평가 프로그램: GUI 폴더(windeployqt 로 Qt 런타임이 들어 있음) + 명령줄 프로그램
     $gui = "build-x64\eval\gui\Release"
@@ -70,7 +71,11 @@ Invoke-Step "파일 모으기 ($stage)" {
 
     # 알고리즘 DLL과 시험용 DLL (32-bit: KISA 규격 DLL과 같은 비트 수)
     Copy-Item "build-win32\Release\FpAlgo.dll" "$stage\algorithm"
+    Copy-Item "build-x64\Release\FpAlgo.dll" "$stage\algorithm\x64"  # 같은 알고리즘의 64-bit DLL (점수 동일)
     Copy-Item "build-win32\eval\Release\dummy_*.dll" "$stage\testdll"
+
+    # 비교쌍 목록 예시 (부분 평가)
+    Copy-Item "installer\examples\*" "$stage\examples"
 
     # 문서
     Copy-Item "installer\사용 안내.txt", "installer\THIRD_PARTY_NOTICES.txt" "$stage\docs"
