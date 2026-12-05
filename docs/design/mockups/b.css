@@ -1,0 +1,81 @@
+/* 시안 B: 관제실 — 차분한 어두운 화면. EER 하나를 크게, 나머지는 작은 표시판으로. */
+@font-face { font-family: Pretendard; font-weight: 400; src: url(fonts/Pretendard-Regular.otf); }
+@font-face { font-family: Pretendard; font-weight: 500; src: url(fonts/Pretendard-Medium.otf); }
+@font-face { font-family: Pretendard; font-weight: 600; src: url(fonts/Pretendard-SemiBold.otf); }
+@font-face { font-family: Pretendard; font-weight: 700; src: url(fonts/Pretendard-Bold.otf); }
+
+:root {
+  --base: #1c2430;
+  --rail: #161d27;     /* 왼쪽 단계 표시 */
+  --panel: #242e3b;
+  --raised: #2c3847;   /* 입력칸 */
+  --rule: #3a4757;
+  --text: #e8edf3;
+  --muted: #a3aebb;    /* 패널 위 대비 6.3:1 */
+  --accent: #e8a33d;   /* 주 동작 (호박색) */
+  --pass: #5fcf97;
+  --caution: #f0b35a;
+  --fault: #ff7b72;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1280px; height: 800px; overflow: hidden; background: var(--base); color: var(--text);
+       font: 400 13px/1.45 Pretendard, sans-serif; font-feature-settings: "tnum"; display: flex; }
+
+.rail { width: 232px; background: var(--rail); border-right: 1px solid var(--rule); padding: 24px 0; display: flex; flex-direction: column; }
+.brand { padding: 0 24px 24px; font-size: 18px; font-weight: 700; }
+.brand small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.steps { position: relative; padding: 0 16px; display: flex; flex-direction: column; gap: 4px; }
+.step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 10px 8px; border-radius: 6px; color: var(--muted); }
+.step b { width: 28px; height: 28px; border-radius: 14px; border: 1.5px solid var(--rule); display: grid; place-items: center; font-size: 12px; }
+.step span { font-weight: 600; color: var(--text); }
+.step span small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.step.done b { background: transparent; border-color: var(--pass); color: var(--pass); }
+.step.now { background: var(--panel); }
+.step.now b { background: var(--accent); border-color: var(--accent); color: #1c2430; font-weight: 700; }
+.step.locked span { color: #6f7b8a; }
+.step.locked b { color: #6f7b8a; }
+.rail .meta { margin-top: auto; padding: 0 24px; color: var(--muted); font-size: 12px; }
+
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+main { flex: 1; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+.head h1 { font-size: 24px; font-weight: 700; }
+.head p { color: var(--muted); margin-top: 4px; }
+.grid { display: grid; gap: 16px; flex: 1; min-height: 0; }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.card h2 { font-size: 14px; font-weight: 600; }
+.card h2 span { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+.row { display: grid; grid-template-columns: 128px 1fr auto; gap: 8px; align-items: center; }
+.row label { color: var(--muted); }
+.field { height: 34px; background: var(--raised); border: 1px solid var(--rule); border-radius: 6px; padding: 0 12px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.field.select::after { content: ""; margin-left: auto; border: 4px solid transparent; border-top-color: var(--muted); margin-top: 4px; }
+.btn { height: 34px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--rule); background: var(--raised); color: var(--text); display: inline-flex; align-items: center; font-weight: 500; white-space: nowrap; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #1c2430; font-weight: 700; }
+.check { padding-left: 136px; font-size: 12px; }
+.check.ok { color: var(--pass); } .check.warn { color: var(--caution); } .check.bad { color: var(--fault); }
+.hint { padding-left: 136px; font-size: 12px; color: var(--muted); margin-top: -4px; }
+.foot { height: 64px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 32px; }
+
+/* 결과: EER 크게 + 작은 표시판 */
+.hero { display: grid; grid-template-columns: 300px 1fr; gap: 16px; }
+.eer { background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 16px 20px; }
+.eer .k { color: var(--muted); font-weight: 500; }
+.eer .v { font-size: 52px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.1; color: var(--accent); }
+.eer .v small { font-size: 22px; color: var(--muted); margin-left: 4px; }
+.eer .n { color: var(--muted); font-size: 12px; }
+.minis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.mini { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.mini .k { color: var(--muted); font-size: 12px; }
+.mini .v { font-size: 22px; font-weight: 700; }
+.mini .v small { font-size: 13px; color: var(--muted); margin-left: 2px; }
+.mini .n { font-size: 12px; }
+.pass { color: var(--pass); } .warn { color: var(--caution); } .fail { color: var(--fault); }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+td { padding: 6px 8px; border-bottom: 1px solid #303b49; }
+td.num { text-align: right; font-weight: 600; }
+td.note { color: var(--muted); }
+.tabs { display: flex; gap: 4px; }
+.tabs div { padding: 6px 12px; border-radius: 6px; color: var(--muted); }
+.tabs div.on { background: var(--raised); color: var(--text); font-weight: 600; }
+.chart { flex: 1; position: relative; min-height: 0; background: #ffffff; border-radius: 6px; }
+.chart img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }

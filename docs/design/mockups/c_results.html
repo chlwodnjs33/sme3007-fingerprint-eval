@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>시안 C · 결과</title><link rel="stylesheet" href="c.css"></head>
+<body>
+<nav class="index">
+  <div class="brand">FpEval<small>지문인식 알고리즘 성능 평가</small></div>
+  <div class="item done"><b>✓</b><span>시험 설정<small>FpAlgo.dll · DB 80장</small></span></div>
+  <div class="item done"><b>✓</b><span>시험 규칙<small>비교 325회</small></span></div>
+  <div class="item done"><b>✓</b><span>실행<small>완료 · 3초</small></span></div>
+  <div class="item now"><b>4</b><span>결과<small>EER 2.183 %</small></span></div>
+  <div class="item"><b>5</b><span>리포트<small>만들기 전</small></span></div>
+</nav>
+<div class="paper">
+  <header>
+    <div><div class="no">4 / 5</div><h1>결과 · FpAlgo.dll</h1><p>FVC2002 DB3 · 비교 325회 (본인 280 · 타인 45) · 시드 20261118</p></div>
+    <div style="display:flex; gap:8px"><div class="btn">이전 결과 불러오기</div><div class="btn">결과 폴더 열기</div></div>
+  </header>
+  <div class="content" style="flex-direction:row; gap:24px; padding-top:8px;">
+    <div style="flex:1;">
+      <table>
+        <tr><th>측정 항목</th><th style="text-align:right">측정값</th><th>기준</th><th>판정</th></tr>
+        <tr><td class="item">EER<small>동일 오류율 · FVC 추정 t₁ 0.645 · t₂ 0.648</small></td><td class="val big">2.183<small>%</small></td><td class="crit">≤ 1 %</td><td><span class="verdict fail">× 미달</span></td></tr>
+        <tr><td class="item">FTE · FTA<small>템플릿을 만들지 못한 비율</small></td><td class="val">0.00 · 0.00<small>%</small></td><td class="crit">&lt; 5 %</td><td><span class="verdict pass">✓ 통과</span></td></tr>
+        <tr><td class="item">FMR100<small>FMR ≤ 1 %에서 최저 FNMR</small></td><td class="val">2.500<small>%</small></td><td class="crit">—</td><td></td></tr>
+        <tr><td class="item">FMR1000<small>FMR ≤ 0.1 %에서 최저 FNMR</small></td><td class="val">2.500<small>%</small></td><td class="crit">타인 ≥ 1,000회</td><td><span class="verdict warn">! 45회</span></td></tr>
+        <tr><td class="item">ZeroFMR<small>FMR = 0 %에서 최저 FNMR</small></td><td class="val">2.500<small>%</small></td><td class="crit">—</td><td></td></tr>
+        <tr><td class="item">호출 오류<small>시간 초과 · 충돌 · 출력 불일치</small></td><td class="val">0<small>건</small></td><td class="crit">0건</td><td><span class="verdict pass">✓ 통과</span></td></tr>
+        <tr><td class="item">평균 비교 시간<small>KISA_Compare 325회</small></td><td class="val">18.73<small>ms</small></td><td class="crit">—</td><td></td></tr>
+      </table>
+    </div>
+    <div style="width:430px; display:flex; flex-direction:column; padding-bottom:8px;">
+      <div class="tabs"><div class="on">DET 곡선</div><div>점수 분포</div><div>FMR · FNMR</div><div>ROC</div><div>오류 목록</div></div>
+      <div class="chart"><img src="assets/det_curve.svg"></div>
+    </div>
+  </div>
+  <footer><div class="where">EER 계산: FVC 추정 · 인식 템플릿 실패: N<sub>EF</sub>로 집계</div><div style="display:flex; gap:8px"><div class="btn">이전: 실행</div><div class="btn primary">다음: 리포트 만들기</div></div></footer>
+</div>
+</body></html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>시안 B · 결과</title><link rel="stylesheet" href="b.css"></head>
+<body>
+<nav class="rail">
+  <div class="brand">FpEval<small>지문인식 알고리즘 성능 평가</small></div>
+  <div class="steps">
+    <div class="step done"><b>✓</b><span>시험 설정<small>FpAlgo.dll · DB 80장</small></span></div>
+    <div class="step done"><b>✓</b><span>시험 규칙<small>비교 325회 · 시드 20261118</small></span></div>
+    <div class="step done"><b>✓</b><span>실행<small>완료 · 3초</small></span></div>
+    <div class="step now"><b>4</b><span>결과<small>EER 2.183 %</small></span></div>
+    <div class="step"><b>5</b><span>리포트<small>만들기 전</small></span></div>
+  </div>
+  <div class="meta">K-NBTC 지문 DLL 규격<br>KISA_Enroll · Attempt · Compare</div>
+</nav>
+<div class="main">
+<main>
+  <div class="head"><h1>결과 · FpAlgo.dll</h1><p>FVC2002 DB3 · 비교 325회 (본인 280 · 타인 45) · 시드 20261118</p></div>
+  <div class="hero">
+    <div class="eer"><div class="k">EER · 동일 오류율</div><div class="v">2.183<small>%</small></div><div class="n">FVC 추정 · [2.143 %, 2.222 %]</div></div>
+    <div class="minis">
+      <div class="mini"><div class="k">FMR100</div><div class="v">2.500<small>%</small></div><div class="n" style="color:var(--muted)">임계값 0.659</div></div>
+      <div class="mini"><div class="k">FMR1000</div><div class="v">2.500<small>%</small></div><div class="n warn">! 타인 45회</div></div>
+      <div class="mini"><div class="k">FTE · FTA</div><div class="v">0.00<small>%</small></div><div class="n pass">✓ 시험 유효</div></div>
+      <div class="mini"><div class="k">호출 오류</div><div class="v">0<small>건</small></div><div class="n pass">✓ 474회 성공</div></div>
+      <div class="mini"><div class="k">K-NBTC</div><div class="v fail">미달</div><div class="n fail">× EER ≤ 1 %</div></div>
+    </div>
+  </div>
+  <div class="grid" style="grid-template-columns: 1fr 1.15fr;">
+    <section class="card">
+      <h2>성능 지표<span>EER: FVC 추정 · FTA: N<sub>EF</sub></span></h2>
+      <table>
+        <tr><th>항목</th><th style="text-align:right">결과</th><th>비고</th></tr>
+        <tr><td>FTE</td><td class="num">0.000 %</td><td class="note">등록 실패 0 / 70</td></tr>
+        <tr><td>FTA</td><td class="num">0.000 %</td><td class="note">인식 템플릿 실패 0 / 79</td></tr>
+        <tr><td>EER*</td><td class="num">2.183 %</td><td class="note">성공한 비교만 사용</td></tr>
+        <tr><td>ZeroFMR</td><td class="num">2.500 %</td><td class="note">FMR = 0 %에서 최저 FNMR</td></tr>
+        <tr><td>ZeroFNMR</td><td class="num">42.222 %</td><td class="note">FNMR = 0 %에서 최저 FMR</td></tr>
+        <tr><td>평균 등록 시간</td><td class="num">207.26 ms</td><td class="note">최대 278 ms</td></tr>
+        <tr><td>평균 비교 시간</td><td class="num">18.73 ms</td><td class="note">KISA_Compare 325회</td></tr>
+      </table>
+    </section>
+    <section class="card">
+      <div class="tabs"><div class="on">DET 곡선</div><div>점수 분포</div><div>FMR · FNMR</div><div>ROC</div><div>오류 목록</div></div>
+      <div class="chart"><img src="assets/det_curve.svg"></div>
+    </section>
+  </div>
+</main>
+<div class="foot"><div class="btn">이전: 실행</div><div class="btn primary">다음: 리포트 만들기</div></div>
+</div>
+</body></html>

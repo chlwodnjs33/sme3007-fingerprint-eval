@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>시안 A · 시험 설정</title><link rel="stylesheet" href="a.css"></head>
+<body>
+<div class="top">
+  <div class="brand">FpEval<small>지문인식 알고리즘 성능 평가</small></div>
+  <div class="steps">
+    <div class="step now"><b>1</b><span>시험 설정<small>DLL · DB 고르기</small></span></div>
+    <div class="step done"><b>✓</b><span>시험 규칙<small>비교 325회</small></span></div>
+    <div class="step"><b>3</b><span>실행<small>평가 시작 전</small></span></div>
+    <div class="step locked"><b>4</b><span>결과<small>결과 없음</small></span></div>
+    <div class="step locked"><b>5</b><span>리포트<small>결과가 있어야 함</small></span></div>
+  </div>
+</div>
+<main>
+  <div class="head">
+    <h1>시험 설정</h1>
+    <p>평가할 지문인식 DLL과 지문 영상 DB를 고릅니다. FpEval은 DLL의 KISA 함수를 직접 불러 등록·비교하고 정확도와 오류 동작을 측정합니다.</p>
+  </div>
+  <div class="grid" style="grid-template-columns: 1fr 300px;">
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <section class="group">
+        <header><h2>평가 대상 알고리즘</h2><span>KISA_Enroll · KISA_Attempt · KISA_Compare</span></header>
+        <div class="body">
+          <div class="row"><label>DLL 파일</label><div class="field">C:\Project\build-x64\Release\FpAlgo.dll</div><div class="btn">찾아보기</div></div>
+          <div class="check ok"><i>✓</i> 64비트 DLL · KISA 함수 3개 확인 · SHA-256 65a37feca42c…</div>
+        </div>
+      </section>
+      <section class="group">
+        <header><h2>테스트 지문 DB</h2><span>손가락마다 여러 장씩 찍은 영상 폴더</span></header>
+        <div class="body">
+          <div class="row"><label>DB 폴더</label><div class="field">C:\Project\data\FVC2002_DB3_B</div><div class="btn">찾아보기</div></div>
+          <div class="row"><label>파일 이름 규칙</label><div class="field select">자동 판별</div><div></div></div>
+          <div class="row"><label>센서 종류 (iType)</label><div class="field select">2 · FVC2002 DB3 · 300 × 300 · 정전식 500 dpi</div><div></div></div>
+          <div class="hint">영상 크기를 보고 자동으로 맞춥니다.</div>
+          <div class="check ok"><i>✓</i> 영상 80장 · 손가락 10개 × 8장 · 이름 규칙 &lt;손가락&gt;_&lt;순번&gt;</div>
+        </div>
+      </section>
+      <section class="group">
+        <header><h2>저장 폴더</h2><span>기본 위치를 그대로 써도 됩니다</span></header>
+        <div class="body">
+          <div class="row"><label>템플릿</label><div class="field">C:\Users\사용자\Documents\FpEval\templates</div><div class="btn">찾아보기</div></div>
+          <div class="row"><label>평가 결과</label><div class="field">C:\Users\사용자\Documents\FpEval\results</div><div class="btn">찾아보기</div></div>
+        </div>
+      </section>
+    </div>
+    <section class="group">
+      <header><h2>영상 미리보기</h2><span>101_1</span></header>
+      <div class="body" style="align-items:center; flex:1; justify-content:center;">
+        <img src="assets/fingerprint.png" style="width:240px; height:240px; border:1px solid var(--rule);">
+        <div class="hint" style="padding:0; margin-top:4px;">300 × 300 · iType 2와 크기 일치</div>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="foot">
+  <div class="where">알고리즘 FpAlgo.dll (64비트) · DB 80장 · 비교 325회</div>
+  <div class="actions"><div class="btn" style="opacity:.45">이전</div><div class="btn primary">다음: 시험 규칙</div></div>
+</div>
+</body></html>

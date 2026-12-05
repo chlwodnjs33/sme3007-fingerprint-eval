@@ -1,0 +1,71 @@
+/* 시안 C: 시험 성적서 — 문서처럼 읽히는 화면. 카드 상자 대신 구획선과 여백, 결과는 "측정 항목 / 값 / 기준 / 판정" 표. */
+@font-face { font-family: Pretendard; font-weight: 400; src: url(fonts/Pretendard-Regular.otf); }
+@font-face { font-family: Pretendard; font-weight: 500; src: url(fonts/Pretendard-Medium.otf); }
+@font-face { font-family: Pretendard; font-weight: 600; src: url(fonts/Pretendard-SemiBold.otf); }
+@font-face { font-family: Pretendard; font-weight: 700; src: url(fonts/Pretendard-Bold.otf); }
+
+:root {
+  --desk: #e9ecf0;    /* 문서 뒤 바탕 */
+  --paper: #ffffff;
+  --rule: #d5dae1;
+  --hair: #e6e9ee;
+  --ink: #1b1f24;
+  --muted: #5d6673;   /* 흰 바탕 대비 6.0:1 */
+  --blue: #1e3a8a;    /* 문서 강조 (제목 번호, 주 동작) */
+  --pass: #1d7a3a;
+  --caution: #9a5b00;
+  --fault: #b42318;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1280px; height: 800px; overflow: hidden; background: var(--desk); color: var(--ink);
+       font: 400 13px/1.5 Pretendard, sans-serif; font-feature-settings: "tnum"; display: flex; padding: 16px; gap: 16px; }
+
+.index { width: 200px; padding: 8px 4px; display: flex; flex-direction: column; gap: 2px; }
+.index .brand { font-size: 17px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+.index .brand small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-bottom: 20px; }
+.index .item { display: grid; grid-template-columns: 24px 1fr; padding: 8px 8px; border-left: 2px solid transparent; color: var(--muted); }
+.index .item b { font-weight: 700; }
+.index .item span small { display: block; font-size: 12px; }
+.index .item.done { color: var(--ink); }
+.index .item.done b { color: var(--pass); }
+.index .item.now { border-left-color: var(--blue); color: var(--blue); font-weight: 600; background: var(--paper); }
+.index .item.locked { color: #9aa2ad; }
+
+.paper { flex: 1; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; }
+.paper > header { padding: 24px 32px 16px; border-bottom: 2px solid var(--ink); display: flex; justify-content: space-between; align-items: flex-end; }
+.paper > header .no { font-size: 12px; font-weight: 600; color: var(--blue); }
+.paper > header h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+.paper > header p { color: var(--muted); margin-top: 2px; }
+.content { flex: 1; padding: 0 32px; overflow: hidden; display: flex; flex-direction: column; }
+.sec { display: grid; grid-template-columns: 168px 1fr; gap: 24px; padding: 16px 0; border-bottom: 1px solid var(--hair); }
+.sec > h2 { font-size: 14px; font-weight: 700; }
+.sec > h2 small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.fields { display: flex; flex-direction: column; gap: 8px; }
+.row { display: grid; grid-template-columns: 112px 1fr auto; gap: 8px; align-items: center; }
+.row label { color: var(--muted); }
+.field { height: 32px; border: 1px solid var(--rule); border-radius: 4px; padding: 0 10px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.field.select::after { content: ""; margin-left: auto; border: 4px solid transparent; border-top-color: var(--muted); margin-top: 4px; }
+.btn { height: 32px; padding: 0 14px; border-radius: 4px; border: 1px solid var(--rule); background: #fff; display: inline-flex; align-items: center; font-weight: 500; white-space: nowrap; }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+.check { padding-left: 120px; font-size: 12px; }
+.check.ok { color: var(--pass); }
+.paper > footer { border-top: 1px solid var(--rule); height: 60px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; }
+.paper > footer .where { color: var(--muted); font-size: 12px; }
+
+/* 결과: 성적표 */
+.verdict { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid currentColor; border-radius: 4px; padding: 2px 8px; font-weight: 700; font-size: 12px; }
+.verdict.pass { color: var(--pass); } .verdict.warn { color: var(--caution); } .verdict.fail { color: var(--fault); }
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 8px; border-bottom: 1px solid var(--ink); }
+td { padding: 7px 8px; border-bottom: 1px solid var(--hair); vertical-align: middle; }
+td.item { font-weight: 600; }
+td.item small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; }
+td.val { text-align: right; font-size: 18px; font-weight: 700; white-space: nowrap; }
+td.val.big { font-size: 26px; color: var(--blue); letter-spacing: -0.5px; }
+td.val small { font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 2px; }
+td.crit { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--rule); }
+.tabs div { padding: 6px 0; color: var(--muted); }
+.tabs div.on { color: var(--ink); font-weight: 600; border-bottom: 2px solid var(--ink); }
+.chart { flex: 1; position: relative; min-height: 0; }
+.chart img { position: absolute; inset: 4px 0; width: 100%; height: calc(100% - 8px); object-fit: contain; }
