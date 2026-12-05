@@ -8,12 +8,15 @@
 #pragma once
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <memory>
 
 #include "QtConvert.h"
 #include "eval/Database.h"
 #include "eval/Plan.h"
 #include "eval/RunResult.h"
+
+class DatabaseLoader;
 
 class AppState : public QObject {
     Q_OBJECT
@@ -49,6 +52,7 @@ public:
     };
 
     explicit AppState(QObject* parent = nullptr);
+    ~AppState() override;  // 아직 DB를 읽고 있는 스레드가 있으면 끝날 때까지 기다린다
 
     // ---- 1. 시험 설정
     const DllStatus& dll() const { return m_dll; }
@@ -57,7 +61,8 @@ public:
     fpe::NamingScheme namingScheme() const { return m_namingScheme; }
     std::shared_ptr<const fpe::Database> database() const { return m_database; }  // 아직 없으면 nullptr
     const QString& databaseInfo() const { return m_databaseInfo; }
-    void setDatabase(const QString& path, fpe::NamingScheme scheme);
+    void setDatabase(const QString& path, fpe::NamingScheme scheme);  // 백그라운드에서 읽고, 끝나면 setupChanged
+    bool isDatabaseLoading() const { return m_loader != nullptr; }
     int iType() const { return m_iType; }
     void setIType(int iType);
     const Folders& folders() const { return m_folders; }
@@ -90,6 +95,10 @@ public:
     void setMetricOptions(const fpe::MetricOptions& options);  // 지표를 다시 계산한다
     const fpe::Metrics& metrics() const { return m_metrics; }
 
+    // ---- 5. 리포트 (마지막으로 만든 파일 목록. 새 결과가 들어오면 비운다)
+    const QStringList& reportFiles() const { return m_reportFiles; }
+    void setReportFiles(const QStringList& files);
+
     // ---- 설정 저장 (다음 실행 때 마지막 경로를 기억)
     void loadSettings();
     void saveSettings() const;
@@ -100,17 +109,21 @@ signals:
     void resultChanged();
     void metricsChanged();
     void runningChanged(bool running);
+    void reportChanged();
 
 private:
     void applyPartial();  // m_fullPlan 에 부분 평가를 적용해 m_plan 을 만든다
     void guessIType(const fpe::Database& db);
+    void onDatabaseLoaded(DatabaseLoader* loader);
 
     DllStatus m_dll;
     QString m_databasePath;
     fpe::NamingScheme m_namingScheme = fpe::NamingScheme::Auto;
     std::shared_ptr<fpe::Database> m_database;
     QString m_databaseInfo;
+    DatabaseLoader* m_loader = nullptr;  // 지금 읽고 있는 DB (없으면 nullptr)
     int m_iType = 1;
+    bool m_iTypeChosen = false;  // DB를 읽는 동안 iType을 직접 골랐으면 영상 크기로 짐작하지 않는다
     Folders m_folders;
 
     fpe::PlanRules m_rules;
@@ -124,4 +137,5 @@ private:
     Result m_result;
     fpe::MetricOptions m_metricOptions;
     fpe::Metrics m_metrics;
+    QStringList m_reportFiles;
 };

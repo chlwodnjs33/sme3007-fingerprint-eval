@@ -9,7 +9,8 @@
 #include <vector>
 
 #include "AppState.h"
-#include "Widgets.h"
+#include "PathEdit.h"
+#include "StatusLabel.h"
 #include "eval/ReportOptions.h"
 
 class ReportPage : public QWidget {

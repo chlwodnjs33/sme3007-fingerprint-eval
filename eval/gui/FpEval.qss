@@ -1,0 +1,56 @@
+/* FpEval 화면 스타일 (Qt 스타일시트: CSS와 비슷한 문법).
+   @이름 은 Theme.cpp의 색 표에서 실제 색으로 바뀐다. 색은 여기서 직접 쓰지 않는다. */
+
+QWidget { color: @text; }
+QMainWindow, #pages, #pageScroll, #pageScroll > QWidget > QWidget { background: @surface; }
+QToolTip { color: @text; background: @card; border: 1px solid @line; padding: 4px; }
+
+/* ---- 사이드바: 제품 이름과 단계 표시 */
+#sidebar { background: @ink; }
+#brand { color: @card; font-size: 20px; font-weight: 700; padding-left: 20px; }
+#brandSub { color: @inkMuted; padding-left: 20px; }
+#steps { background: transparent; border: none; outline: 0; }
+#sidebarFoot { color: @inkMuted; padding: 0 20px; }
+
+/* ---- 카드 (설정 묶음) */
+#card { background: @card; border: 1px solid @line; border-radius: 8px; }
+#cardTitle { font-size: 14px; font-weight: 700; color: @accent; }
+#hint { color: @muted; }
+#summary { font-size: 13px; padding: 4px 0 8px 0; }
+#phase { font-size: 14px; font-weight: 600; }
+#preview { background: @surface; border-radius: 6px; }
+#log { font-family: Consolas, 'Malgun Gothic'; font-size: 12px; background: @card; }
+
+/* ---- 결과 화면 머리줄과 지표 타일 */
+#headline { font-size: 15px; font-weight: 600; }
+#subline { color: @muted; }
+#tile { background: @card; border: 1px solid @line; border-radius: 8px; }
+#tile[tone="accent"] { border: 1px solid @accent; background: @accentSoft; }
+#tileCaption { color: @muted; }
+#tileValue { font-size: 20px; font-weight: 700; }
+#tile[tone="accent"] #tileValue { color: @accent; }
+#tile[tone="ok"] #tileValue { color: @ok; }
+#tile[tone="warning"] #tileValue { color: @warning; }
+#tile[tone="error"] #tileValue { color: @error; }
+#tileNote { color: @muted; }
+
+/* ---- 버튼: 기본 / 주요(primary) / 위험(danger). 비활성 상태는 종류와 상관없이 같은 회색으로 보인다 */
+QPushButton { padding: 6px 14px; border: 1px solid @line; border-radius: 5px; background: @card; }
+QPushButton:hover { background: @accentSoft; }
+QPushButton#primary { background: @accent; color: @card; border: 1px solid @accent; font-weight: 600; }
+QPushButton#primary:hover { background: @accent; border-color: @text; }
+QPushButton#danger { color: @error; border-color: @error; font-weight: 600; }
+QPushButton:disabled, QPushButton#primary:disabled, QPushButton#danger:disabled {
+    color: @muted; background: @surface; border: 1px solid @line; font-weight: 400;
+}
+QToolButton { padding: 4px 10px; border: 1px solid @line; border-radius: 5px; background: @card; }
+QToolButton:hover { background: @accentSoft; }
+
+/* ---- 진행 막대, 표, 탭 */
+QProgressBar { border: 1px solid @line; border-radius: 5px; height: 20px; text-align: center; background: @surface; }
+QProgressBar::chunk { background: @accent; border-radius: 4px; }
+QTableWidget { gridline-color: @line; alternate-background-color: @surface; selection-background-color: @accentSoft; selection-color: @text; }
+QHeaderView::section { background: @surface; border: none; border-bottom: 1px solid @line; padding: 5px; font-weight: 600; }
+QTabWidget::pane { border: 1px solid @line; background: @card; border-radius: 6px; }
+QTabBar::tab { padding: 7px 16px; }
+QTabBar::tab:selected { font-weight: 600; color: @accent; }

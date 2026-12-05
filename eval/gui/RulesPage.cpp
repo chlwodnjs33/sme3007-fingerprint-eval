@@ -10,6 +10,10 @@
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
+#include "Card.h"
+#include "Icons.h"
+#include "TextFormat.h"
+#include "Theme.h"
 #include "eval/Errors.h"
 #include "eval/PlanFile.h"
 
@@ -23,6 +27,7 @@ constexpr int kCustomPreset = 3;
 RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(14);
     auto* left = new QVBoxLayout;
     left->setSpacing(14);
 
@@ -64,7 +69,8 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     m_shuffle = new QCheckBox(tr("실행 순서 무작위화 (알고리즘이 순서로 쌍을 유추하지 못하게)"), this);
     m_seed = new QLineEdit(this);
     m_seed->setValidator(new QRegularExpressionValidator(QRegularExpression("^\\d{1,19}$"), this));
-    m_newSeed = new QPushButton(tr("새 seed"), this);
+    m_seed->setToolTip(tr("무작위 조합과 실행 순서를 정하는 수. 같은 시드와 규칙이면 계획이 항상 같습니다."));
+    m_newSeed = new QPushButton(tr("새 시드"), this);
 
     int row = 0;
     grid->addWidget(new QLabel(tr("규칙 묶음")), row, 0);
@@ -85,10 +91,10 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     auto* seedRow = new QHBoxLayout;
     seedRow->addWidget(m_seed, 1);
     seedRow->addWidget(m_newSeed);
-    grid->addWidget(new QLabel(tr("seed")), row, 0);
+    grid->addWidget(new QLabel(tr("시드 (seed)")), row, 0);
     grid->addLayout(seedRow, row++, 1, 1, 3);
     grid->setColumnStretch(1, 1);
-    auto* hint = new QLabel(tr("같은 seed와 규칙이면 무작위 조합과 실행 순서가 항상 같게 재현됩니다. "
+    auto* hint = new QLabel(tr("같은 시드와 규칙이면 무작위 조합과 실행 순서가 항상 같게 재현됩니다. "
                                "자기 자신과의 비교(같은 영상)는 규칙과 무관하게 제외됩니다."),
                             this);
     hint->setObjectName("hint");
@@ -101,8 +107,8 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     auto* fileLayout = new QVBoxLayout(fileCard->body());
     fileLayout->setContentsMargins(0, 0, 0, 0);
     auto* buttons = new QHBoxLayout;
-    m_save = new QPushButton(tr("계획 저장…"), this);
-    m_load = new QPushButton(tr("계획/비교쌍 불러오기…"), this);
+    m_save = new QPushButton(Icons::make(Icons::Kind::Save), tr("계획 저장…"), this);
+    m_load = new QPushButton(Icons::make(Icons::Kind::Load), tr("계획 · 비교쌍 목록 불러오기…"), this);
     m_useRules = new QPushButton(tr("규칙으로 되돌리기"), this);
     buttons->addWidget(m_save);
     buttons->addWidget(m_load);
@@ -111,8 +117,8 @@ RulesPage::RulesPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     fileLayout->addLayout(buttons);
     m_source = new StatusLabel(this);
     fileLayout->addWidget(m_source);
-    auto* fileHint = new QLabel(tr("불러오기는 저장한 계획(실행 순서 포함)을 그대로 재현하거나, "
-                                   "'enroll,probe' 형식의 비교쌍 목록 파일로 일부 조합만 평가할 때 사용합니다."),
+    auto* fileHint = new QLabel(tr("저장한 계획은 실행 순서까지 그대로 재현됩니다. "
+                                   "'등록 영상,인식 영상' 형식의 비교쌍 목록은 위의 시드로 실행 순서를 섞어서 평가합니다."),
                                 this);
     fileHint->setObjectName("hint");
     fileHint->setWordWrap(true);
@@ -234,12 +240,14 @@ void RulesPage::rulesFromControls() {
 }
 
 void RulesPage::updateEnabled() {
-    // 규칙에 필요한 칸만 켠다 (예: "지정 순번"일 때만 순번 입력)
-    m_enrollIndices->setEnabled(m_enroll->currentIndex() == static_cast<int>(fpe::PlanRules::Enroll::Indices));
-    m_enrollK->setEnabled(m_enroll->currentIndex() == static_cast<int>(fpe::PlanRules::Enroll::RandomPerSubject));
-    m_genuineK->setEnabled(m_genuine->currentIndex() == static_cast<int>(fpe::PlanRules::Genuine::RandomPerEnroll));
-    m_impostorIndex->setEnabled(m_impostor->currentIndex() == static_cast<int>(fpe::PlanRules::Impostor::SelectedIndex));
-    m_impostorK->setEnabled(m_impostor->currentIndex() == static_cast<int>(fpe::PlanRules::Impostor::RandomPerEnroll));
+    // 규칙에 필요한 칸만 보인다 (예: "지정 순번"일 때만 순번 입력). 쓰지 않는 칸이 회색으로 남아 있으면 헷갈린다.
+    m_enrollIndices->setVisible(m_enroll->currentIndex() == static_cast<int>(fpe::PlanRules::Enroll::Indices));
+    m_enrollK->setVisible(m_enroll->currentIndex() == static_cast<int>(fpe::PlanRules::Enroll::RandomPerSubject));
+    m_genuineK->setVisible(m_genuine->currentIndex() == static_cast<int>(fpe::PlanRules::Genuine::RandomPerEnroll));
+    m_impostorIndex->setVisible(m_impostor->currentIndex() == static_cast<int>(fpe::PlanRules::Impostor::SelectedIndex));
+    m_impostorK->setVisible(m_impostor->currentIndex() == static_cast<int>(fpe::PlanRules::Impostor::RandomPerEnroll));
+    m_seed->setEnabled(m_shuffle->isChecked() || usesRandom());
+    m_newSeed->setEnabled(m_seed->isEnabled());
 }
 
 void RulesPage::applyPartial() {
@@ -262,7 +270,7 @@ void RulesPage::savePlan() {
     try {
         fpe::PlanFile::save(*plan, *db, qpath(file));
     } catch (const fpe::EvalError& e) {
-        QMessageBox::warning(this, tr("저장 실패"), qs(e.what()));
+        QMessageBox::warning(this, tr("저장 실패"), uiText(e.what()));
     }
 }
 
@@ -272,21 +280,28 @@ void RulesPage::loadPlan() {
     try {
         m_state->loadPlanFile(file);
     } catch (const fpe::EvalError& e) {
-        QMessageBox::warning(this, tr("불러오기 실패"), qs(e.what()));
+        QMessageBox::warning(this, tr("불러오기 실패"), uiText(e.what()));
     }
 }
 
 void RulesPage::refreshPlan() {
     // 파일에서 불러온 계획이면 규칙 칸을 잠근다
     const bool fromFile = !m_state->planFile().isEmpty();
+    const auto plan = m_state->plan();
+    const auto db = m_state->database();
+    // 비교쌍 목록은 시드로 순서를 섞고, 저장한 계획은 파일의 순서·시드를 그대로 쓴다 (PlanFile::load)
+    const bool pairList = fromFile && plan && plan->rulesText.rfind("pair list", 0) == 0;
     for (QWidget* w : std::initializer_list<QWidget*>{m_preset, m_enroll, m_genuine, m_impostor, m_enrollIndices, m_enrollK, m_genuineK,
                                                      m_impostorIndex, m_impostorK, m_symmetric, m_shuffle, m_seed, m_newSeed})
         w->setEnabled(!fromFile);
     if (!fromFile) updateEnabled();
     m_useRules->setVisible(fromFile);
     m_save->setEnabled(m_state->plan() != nullptr);
-    if (fromFile) m_source->show(tr("파일에서 불러온 계획: %1").arg(m_state->planFile()), StatusLabel::Kind::Warning);
-    else m_source->show(tr("규칙으로 생성한 계획"), StatusLabel::Kind::Neutral);
+    if (pairList)
+        m_source->show(tr("비교쌍 목록에서 불러옴: %1 (시드 %2로 실행 순서를 섞음)").arg(m_state->planFile()).arg(plan->seed), StatusLabel::Kind::Warning);
+    else if (fromFile)
+        m_source->show(tr("저장한 계획에서 불러옴: %1 (파일의 실행 순서 그대로)").arg(m_state->planFile()), StatusLabel::Kind::Warning);
+    else m_source->show(tr("위의 규칙으로 만든 계획"), StatusLabel::Kind::Neutral);
 
     // 부분 평가 칸
     {
@@ -300,37 +315,46 @@ void RulesPage::refreshPlan() {
         m_partial->setChecked(partial.enabled);
         m_partialFirst->setValue(static_cast<int>(partial.first));
         m_partialLast->setValue(partial.last ? static_cast<int>(partial.last) : maximum);
-        m_partialInfo->setText(tr("전체 %1회 중 지정 구간만 실행 (예: 10001 ~ 20000)").arg(total));
+        m_partialInfo->setText(tr("전체 %1회 중 지정 구간만 실행 (예: 10001 ~ 20000)").arg(TextFormat::count(total)));
     }
 
     // 요약과 미리보기 표
     m_preview->setRowCount(0);
-    const auto plan = m_state->plan();
-    const auto db = m_state->database();
     if (!plan || !db) {
         m_summary->setText(tr("테스트 DB를 선택하면 시험 계획이 만들어집니다."));
         return;
     }
+    const QString warning = Theme::hex(Theme::Role::Warning);
+    QString order;
+    if (pairList || (!fromFile && m_state->rules().shuffleOrder)) order = tr("무작위 (시드 %1)").arg(plan->seed);
+    else if (fromFile) order = tr("저장한 계획의 순서 (시드 %1)").arg(plan->seed);
+    else order = tr("규칙 순서 그대로 (섞지 않음)");
     QString extra;
     if (m_state->partial().enabled)
-        extra += tr("<br><span style='color:#b25e09'>부분 평가: %1 ~ %2번 비교만 실행</span>").arg(m_state->partial().first).arg(m_state->partial().last);
-    if (plan->excludedIdentical) extra += tr("<br><span style='color:#b25e09'>내용이 같은 영상끼리의 비교 %1건 제외</span>").arg(plan->excludedIdentical);
-    m_summary->setText(tr("<b>등록</b> %1 · <b>인식</b> %2 템플릿<br><b>본인 비교</b> %3 · <b>타인 비교</b> %4 · <b>총</b> %5회%6")
-                           .arg(plan->enrollSamples.size())
-                           .arg(plan->probeSamples.size())
-                           .arg(plan->genuineCount())
-                           .arg(plan->impostorCount())
-                           .arg(plan->comparisons.size())
-                           .arg(extra));
+        extra += tr("<br><span style='color:%3'>부분 평가: %1 ~ %2번 비교만 실행</span>")
+                     .arg(TextFormat::count(m_state->partial().first), TextFormat::count(m_state->partial().last), warning);
+    if (plan->excludedIdentical)
+        extra += tr("<br><span style='color:%2'>내용이 같은 영상끼리의 비교 %1건 제외</span>").arg(TextFormat::count(plan->excludedIdentical), warning);
+    m_summary->setText(tr("<b>등록</b> %1 · <b>인식</b> %2 템플릿<br><b>본인 비교</b> %3 · <b>타인 비교</b> %4 · <b>총</b> %5회<br><b>실행 순서</b> %6%7")
+                           .arg(TextFormat::count(plan->enrollSamples.size()), TextFormat::count(plan->probeSamples.size()),
+                                TextFormat::count(plan->genuineCount()), TextFormat::count(plan->impostorCount()),
+                                TextFormat::count(plan->comparisons.size()), order.toHtmlEscaped(), extra));
     const int rows = static_cast<int>(std::min<size_t>(plan->comparisons.size(), kPreviewRows));
     m_preview->setRowCount(rows);
     for (int i = 0; i < rows; ++i) {
         const fpe::Comparison& c = plan->comparisons[i];
         m_preview->setItem(i, 0, new QTableWidgetItem(QString::number(i + 1)));
         auto* kind = new QTableWidgetItem(c.genuine ? tr("본인") : tr("타인"));
-        kind->setForeground(c.genuine ? QColor("#18794e") : QColor("#b42318"));
+        kind->setForeground(Theme::color(c.genuine ? Theme::Role::Genuine : Theme::Role::Impostor));
         m_preview->setItem(i, 1, kind);
         m_preview->setItem(i, 2, new QTableWidgetItem(qs(db->sample(c.enroll).id)));
         m_preview->setItem(i, 3, new QTableWidgetItem(qs(db->sample(c.probe).id)));
     }
+}
+
+// 규칙 중에 무작위로 고르는 것이 있는지 (있으면 실행 순서를 섞지 않아도 시드가 쓰인다)
+bool RulesPage::usesRandom() const {
+    return m_enroll->currentIndex() == static_cast<int>(fpe::PlanRules::Enroll::RandomPerSubject) ||
+           m_genuine->currentIndex() == static_cast<int>(fpe::PlanRules::Genuine::RandomPerEnroll) ||
+           m_impostor->currentIndex() == static_cast<int>(fpe::PlanRules::Impostor::RandomPerEnroll);
 }

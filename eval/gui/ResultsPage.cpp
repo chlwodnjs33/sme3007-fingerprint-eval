@@ -13,6 +13,13 @@
 #include <QVBoxLayout>
 #include <cmath>
 
+#include "Card.h"
+#include "eval/StatusCounts.h"
+#include "eval/TextMarkup.h"
+#include "Icons.h"
+#include "MetricOptionsBox.h"
+#include "TextFormat.h"
+#include "Theme.h"
 #include "eval/Chart.h"
 #include "eval/Errors.h"
 #include "eval/ReportBuilder.h"
@@ -22,16 +29,36 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(14);
 
+    // ---- 머리줄: 어떤 평가의 결과인지 (알고리즘, DB, 결과 폴더, 시드)
     auto* head = new QHBoxLayout;
-    m_headline = new QLabel(tr("아직 평가 결과가 없습니다."), this);
+    auto* titles = new QVBoxLayout;
+    titles->setSpacing(2);
+    m_headline = new QLabel(tr("아직 평가 결과가 없습니다"), this);
     m_headline->setObjectName("headline");
-    m_headline->setTextFormat(Qt::RichText);
-    auto* loadButton = new QPushButton(tr("이전 결과 불러오기…"), this);
-    auto* openButton = new QPushButton(tr("결과 폴더 열기"), this);
-    head->addWidget(m_headline, 1);
-    head->addWidget(loadButton);
-    head->addWidget(openButton);
+    m_subline = new QLabel(tr("3단계에서 평가를 실행하거나, 이전 결과 폴더를 불러오세요."), this);
+    m_subline->setObjectName("subline");
+    m_subline->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    titles->addWidget(m_headline);
+    titles->addWidget(m_subline);
+    auto* loadButton = new QPushButton(Icons::make(Icons::Kind::Load), tr("이전 결과 불러오기…"), this);
+    auto* openButton = new QPushButton(Icons::make(Icons::Kind::Folder), tr("결과 폴더 열기"), this);
+    head->addLayout(titles, 1);
+    head->addWidget(loadButton, 0, Qt::AlignTop);
+    head->addWidget(openButton, 0, Qt::AlignTop);
     outer->addLayout(head);
+
+    // ---- 핵심 지표 타일: 발표 화면에서 한눈에 보이는 숫자
+    auto* tiles = new QHBoxLayout;
+    tiles->setSpacing(10);
+    m_eerTile = new MetricTile(tr("EER"), this);
+    m_fmr100Tile = new MetricTile(tr("FMR100"), this);
+    m_fmr1000Tile = new MetricTile(tr("FMR1000"), this);
+    m_failureTile = new MetricTile(tr("FTE · FTA"), this);
+    m_errorTile = new MetricTile(tr("호출 오류"), this);
+    m_verdictTile = new MetricTile(tr("K-NBTC 인증 기준"), this);
+    for (MetricTile* tile : {m_eerTile, m_fmr100Tile, m_fmr1000Tile, m_failureTile, m_errorTile, m_verdictTile}) tiles->addWidget(tile, 1);
+    tiles->setStretch(4, 2);  // 오류 요약은 글이 길다
+    outer->addLayout(tiles);
 
     auto* body = new QHBoxLayout;
     body->setSpacing(14);
@@ -40,17 +67,7 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     auto* metricsCard = new Card(tr("성능 지표"), this);
     auto* metricsLayout = new QVBoxLayout(metricsCard->body());
     metricsLayout->setContentsMargins(0, 0, 0, 0);
-    auto* options = new QFormLayout;
-    m_eerMethod = new QComboBox(this);
-    m_eerMethod->addItem(tr("FVC 추정 (t1, t2) — 명세 수식"), static_cast<int>(fpe::MetricOptions::EerMethod::FvcEstimate));
-    m_eerMethod->addItem(tr("FMR/FNMR 교차점 선형 보간"), static_cast<int>(fpe::MetricOptions::EerMethod::Interpolated));
-    m_probeFailure = new QComboBox(this);
-    m_probeFailure->addItem(tr("인식 템플릿 실패 → N_EF (등록 실패와 동일 취급)"),
-                            static_cast<int>(fpe::MetricOptions::ProbeFailure::AsEnrollFailure));
-    m_probeFailure->addItem(tr("인식 템플릿 실패 → N_MF (매칭 실패로 취급)"), static_cast<int>(fpe::MetricOptions::ProbeFailure::AsMatchFailure));
-    options->addRow(tr("EER 계산"), m_eerMethod);
-    options->addRow(tr("FTA 처리"), m_probeFailure);
-    metricsLayout->addLayout(options);
+    metricsLayout->addWidget(new MetricOptionsBox(m_state, this));  // 리포트 화면의 상자와 같은 값
     m_metricsTable = new QTableWidget(0, 3, this);
     m_metricsTable->setHorizontalHeaderLabels({tr("항목"), tr("결과"), tr("비고")});
     m_metricsTable->verticalHeader()->hide();
@@ -79,22 +96,25 @@ ResultsPage::ResultsPage(AppState* state, QWidget* parent) : QWidget(parent), m_
     auto* failureLayout = new QVBoxLayout(failurePage);
     failureLayout->setContentsMargins(6, 6, 6, 6);
     m_failureFilter = new QComboBox(this);
-    m_failureFilter->addItems({tr("모든 오류"), "FAIL", "TIMEOUT", "CRASH", "MISMATCH", "READ_ERROR", "HOST_ERROR"});
+    m_failureFilter->addItem(tr("모든 오류"), -1);  // 항목 데이터 = 상태 번호 (화면 글자는 한국어)
+    for (fpe::CallStatus status : {fpe::CallStatus::Fail, fpe::CallStatus::Timeout, fpe::CallStatus::Crash, fpe::CallStatus::Mismatch,
+                                   fpe::CallStatus::ReadError, fpe::CallStatus::HostError})
+        m_failureFilter->addItem(QString::fromUtf8(fpe::toKorean(status)), static_cast<int>(status));
     m_failures = new QTableWidget(0, 7, this);
-    m_failures->setHorizontalHeaderLabels({tr("함수"), tr("대상"), tr("상태"), tr("반환"), tr("오류코드"), tr("알고리즘 메시지"), tr("판단 근거")});
+    m_failures->setHorizontalHeaderLabels({tr("함수"), tr("대상"), tr("상태"), tr("반환값"), tr("오류 코드"), tr("알고리즘 메시지"), tr("판단 근거")});
     m_failures->verticalHeader()->hide();
     m_failures->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_failures->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_failures->setWordWrap(false);
+    m_failures->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);  // 긴 메시지가 있어도 앞 열이 밀리지 않게
     m_failures->horizontalHeader()->setStretchLastSection(true);
+    for (auto [column, width] : {std::pair{0, 104}, {1, 190}, {2, 96}, {3, 60}, {4, 70}, {5, 150}}) m_failures->setColumnWidth(column, width);
     m_failures->setAlternatingRowColors(true);
     failureLayout->addWidget(m_failureFilter);
     failureLayout->addWidget(m_failures, 1);
     m_tabs->addTab(failurePage, tr("오류 목록"));
-    body->addWidget(m_tabs, 5);
+    body->addWidget(m_tabs, 7);  // 그래프가 작으면 눈금 글자를 읽기 어렵다
     outer->addLayout(body, 1);
 
-    connect(m_eerMethod, &QComboBox::currentIndexChanged, this, &ResultsPage::applyOptions);
-    connect(m_probeFailure, &QComboBox::currentIndexChanged, this, &ResultsPage::applyOptions);
     connect(m_failureFilter, &QComboBox::currentIndexChanged, this, &ResultsPage::refreshFailures);
     connect(loadButton, &QPushButton::clicked, this, &ResultsPage::loadPreviousRun);
     connect(openButton, &QPushButton::clicked, this, [this] {
@@ -113,36 +133,59 @@ void ResultsPage::loadPreviousRun() {
         QApplication::restoreOverrideCursor();
     } catch (const fpe::EvalError& e) {
         QApplication::restoreOverrideCursor();
-        QMessageBox::warning(this, tr("불러오기 실패"), qs(e.what()));
+        QMessageBox::warning(this, tr("불러오기 실패"), uiText(e.what()));
     }
-}
-
-void ResultsPage::applyOptions() {
-    fpe::MetricOptions o;
-    o.eerMethod = static_cast<fpe::MetricOptions::EerMethod>(m_eerMethod->currentData().toInt());
-    o.probeFailure = static_cast<fpe::MetricOptions::ProbeFailure>(m_probeFailure->currentData().toInt());
-    m_state->setMetricOptions(o);
 }
 
 void ResultsPage::refreshMetrics() {
     m_metricsTable->setRowCount(0);
     const AppState::Result& result = m_state->result();
-    if (!result.valid()) return;
+    if (!result.valid()) {
+        for (MetricTile* tile : {m_eerTile, m_fmr100Tile, m_fmr1000Tile, m_failureTile, m_errorTile, m_verdictTile}) tile->clear();
+        return;
+    }
     const fpe::RunResult& run = *result.run;
     const fpe::Metrics& m = m_state->metrics();
-    auto percent = [](double v) { return std::isnan(v) ? QString("N/A") : QString::number(100 * v, 'f', 3) + " %"; };
-    m_headline->setText(tr("<b>%1</b> · EER <b style='color:#1f4fa8'>%2</b> · FMR100 %3 · FTE %4 · 비교 %5회%6")
-                            .arg(pathq(run.config.dll.filename()), percent(m.eer.eer), percent(m.fmr100.value), percent(m.fte))
-                            .arg(m.nG + m.nI)
-                            .arg(run.cancelled ? tr("  <span style='color:#b25e09'>(중단된 평가)</span>") : QString()));
+    using Tone = MetricTile::Tone;
+
+    m_headline->setText(run.cancelled ? tr("%1 — 중단된 평가 (완료분 집계)").arg(pathq(run.config.dll.filename()))
+                                      : tr("%1 평가 결과").arg(pathq(run.config.dll.filename())));
+    m_subline->setText(tr("DB %1 · 비교 %2회 (본인 %3 / 타인 %4) · 결과 폴더 %5 · 시드 %6")
+                           .arg(pathq(result.db->root().filename()), TextFormat::count(m.nG + m.nI), TextFormat::count(m.nG),
+                                TextFormat::count(m.nI), pathq(run.runDir.filename()))
+                           .arg(result.plan->seed));
+
+    const bool fvc = m_state->metricOptions().eerMethod == fpe::MetricOptions::EerMethod::FvcEstimate;
+    m_eerTile->setValue(TextFormat::percent(m.eer.eer), fvc ? tr("FVC 추정") : tr("교차점 보간"), Tone::Accent);
+    auto operatingNote = [](const fpe::OperatingPoint& p) {
+        return p.defined() ? tr("임계값 %1").arg(p.threshold, 0, 'f', 3) : tr("도달 불가");
+    };
+    m_fmr100Tile->setValue(TextFormat::percent(m.fmr100.value), operatingNote(m.fmr100));
+    // FMR1000은 타인 비교가 1000회 이상이어야 의미가 있다
+    m_fmr1000Tile->setValue(TextFormat::percent(m.fmr1000.value),
+                            m.nI < 1000 ? tr("타인 비교 %1회 (1,000회 미만)").arg(TextFormat::count(m.nI)) : operatingNote(m.fmr1000),
+                            m.nI < 1000 ? Tone::Warning : Tone::Normal);
+    const bool validTest = m.fte < 0.05 && m.fta < 0.05;
+    m_failureTile->setValue(QString("%1 · %2").arg(TextFormat::percent(m.fte, 2), TextFormat::percent(m.fta, 2)),
+                            validTest ? tr("둘 다 5 % 미만 (시험 유효)") : tr("5 % 이상 — 시험 무효"), validTest ? Tone::Normal : Tone::Error);
+    const fpe::StatusCounts errors = fpe::StatusCounts::from(*result.plan, run);
+    // 값 = 평가 프로그램이 개입한 호출 수, 설명 = 성공이 아닌 상태 전체 (없으면 판정한 호출 수)
+    const bool clean = errors.calls() == errors.total(fpe::CallStatus::Ok);
+    m_errorTile->setValue(errors.problems() ? TextFormat::count(errors.problems()) + tr("건") : tr("없음"),
+                          clean ? tr("호출 %1회 모두 성공").arg(TextFormat::count(errors.calls())) : qs(errors.describe()),
+                          errors.problems() ? Tone::Error : clean ? Tone::Ok : Tone::Warning);
+    const bool pass = !std::isnan(m.eer.eer) && m.eer.eer <= 0.01;
+    m_verdictTile->setValue(!validTest ? tr("결과 무효") : pass ? tr("통과") : tr("미달"), tr("EER ≤ 1 % (FTE·FTA < 5 %)"),
+                            !validTest ? Tone::Error : pass ? Tone::Ok : Tone::Warning);
 
     // 리포트와 같은 결과 표를 쓴다 (첫 행은 머리글이라 건너뛴다)
     const fpe::Table rows = fpe::ReportBuilder(*result.db, *result.plan, run, m).resultTable();
     m_metricsTable->setRowCount(static_cast<int>(rows.size()) - 1);
     for (size_t i = 1; i < rows.size(); ++i)
         for (int c = 0; c < 3; ++c) {
-            auto* item = new QTableWidgetItem(qs(rows[i][c]));
-            item->setToolTip(qs(rows[i][c]));
+            const QString text = qs(fpe::TextMarkup::toPlain(rows[i][c]));  // 리포트의 아래첨자 표기 N_{G,MF} → N_G,MF
+            auto* item = new QTableWidgetItem(text);
+            item->setToolTip(text);
             if (c == 1) {
                 QFont font = item->font();
                 font.setBold(true);
@@ -158,10 +201,6 @@ void ResultsPage::refreshMetrics() {
     m_distribution->setSvg(svg(fpe::ChartKind::ScoreDistribution));
     m_errorRates->setSvg(svg(fpe::ChartKind::ErrorRates));
     m_roc->setSvg(svg(fpe::ChartKind::Roc));
-
-    const QSignalBlocker block1(m_eerMethod), block2(m_probeFailure);
-    m_eerMethod->setCurrentIndex(m_eerMethod->findData(static_cast<int>(m_state->metricOptions().eerMethod)));
-    m_probeFailure->setCurrentIndex(m_probeFailure->findData(static_cast<int>(m_state->metricOptions().probeFailure)));
 }
 
 void ResultsPage::refreshFailures() {
@@ -171,14 +210,16 @@ void ResultsPage::refreshFailures() {
     const fpe::RunResult& run = *result.run;
     const fpe::Plan& plan = *result.plan;
     const fpe::Database& db = *result.db;
-    const QString filter = m_failureFilter->currentIndex() == 0 ? QString() : m_failureFilter->currentText();
+    const int filter = m_failureFilter->currentData().toInt();  // -1 = 모든 오류
 
     std::vector<QStringList> rows;
+    std::vector<fpe::CallStatus> statuses;  // 행마다 상태 (글자색)
     auto add = [&](const QString& function, const QString& target, const fpe::CallRecord& r) {
-        const QString status = fpe::toString(r.status);
         if (!r.done || r.ok() || r.status == fpe::CallStatus::Skipped) return;
-        if (!filter.isEmpty() && status != filter) return;
-        rows.push_back({function, target, status, QString::number(r.ret), QString::number(r.errorCode), qs(r.message), qs(r.detail)});
+        if (filter >= 0 && static_cast<int>(r.status) != filter) return;
+        rows.push_back({function, target, QString::fromUtf8(fpe::toKorean(r.status)), QString::number(r.ret), QString::number(r.errorCode),
+                        qs(r.message), uiText(r.detail)});
+        statuses.push_back(r.status);
     };
     for (int s : plan.enrollSamples) add("KISA_Enroll", qs(db.sample(s).id), run.enrolls[s]);
     for (int s : plan.probeSamples) add("KISA_Attempt", qs(db.sample(s).id), run.attempts[s]);
@@ -191,8 +232,15 @@ void ResultsPage::refreshFailures() {
     for (int i = 0; i < static_cast<int>(rows.size()); ++i)
         for (int c = 0; c < 7; ++c) {
             auto* item = new QTableWidgetItem(rows[i][c]);
-            if (c == 2) item->setForeground(QColor(rows[i][c] == "FAIL" ? "#b25e09" : "#c4320a"));
+            if (c == 2) {  // 알고리즘이 실패를 알린 것(실패 반환, 영상 읽기 실패)은 주의, 평가 프로그램이 개입한 것은 오류 색
+                const fpe::CallStatus status = statuses[i];
+                const bool soft = status == fpe::CallStatus::Fail || status == fpe::CallStatus::ReadError;
+                item->setForeground(Theme::color(soft ? Theme::Role::Warning : Theme::Role::Error));
+                item->setToolTip(tr("로그 코드: %1").arg(fpe::toString(status)));
+            } else if (c >= 5) {
+                item->setToolTip(rows[i][c]);
+            }
             m_failures->setItem(i, c, item);
         }
-    m_tabs->setTabText(4, rows.empty() ? tr("오류 목록") : tr("오류 목록 (%1)").arg(rows.size()));
+    m_tabs->setTabText(4, rows.empty() ? tr("오류 목록") : tr("오류 목록 (%1)").arg(TextFormat::count(rows.size())));
 }

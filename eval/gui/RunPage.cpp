@@ -10,6 +10,12 @@
 #include <algorithm>
 #include <thread>
 
+#include "Card.h"
+#include "eval/StatusCounts.h"
+#include "Icons.h"
+#include "TextFormat.h"
+#include "Theme.h"
+
 RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
     qRegisterMetaType<fpe::Progress>("fpe::Progress");  // 시그널로 스레드 사이에 넘기기 위해 등록
     auto* outer = new QVBoxLayout(this);
@@ -39,8 +45,10 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
     m_scorePolicy->addItem(tr("반환값 그대로 사용"), static_cast<int>(fpe::ScorePolicy::AcceptAsIs));
     m_saveTemplates = new QCheckBox(tr("알고리즘 생성물(템플릿)을 파일로 저장"), this);
     settingsForm->addRow(tr("병렬 수행"), m_workers);
-    settingsForm->addRow(tr("Enroll/Attempt 제한 시간"), m_extractTimeout);
-    settingsForm->addRow(tr("Compare 제한 시간"), m_compareTimeout);
+    m_extractTimeout->setToolTip(tr("KISA_Enroll(등록) · KISA_Attempt(인식) 한 번에 허용하는 시간. 넘으면 시간 초과로 처리하고 프로세스를 다시 띄웁니다."));
+    m_compareTimeout->setToolTip(tr("KISA_Compare(비교) 한 번에 허용하는 시간"));
+    settingsForm->addRow(tr("템플릿 추출 제한 시간"), m_extractTimeout);
+    settingsForm->addRow(tr("비교 제한 시간"), m_compareTimeout);
     settingsForm->addRow(tr("점수 검증"), m_scorePolicy);
     settingsForm->addRow(QString(), m_saveTemplates);
     top->addWidget(settingsCard, 3);
@@ -51,10 +59,10 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
     controlLayout->setContentsMargins(0, 0, 0, 0);
     m_ready = new StatusLabel(this);
     auto* buttons = new QHBoxLayout;
-    m_check = new QPushButton(tr("사전 점검"), this);
-    m_start = new QPushButton(tr("▶ 평가 시작"), this);
+    m_check = new QPushButton(Icons::make(Icons::Kind::Check), tr("사전 점검"), this);
+    m_start = new QPushButton(Icons::make(Icons::Kind::Play, Theme::color(Theme::Role::Card)), tr("평가 시작"), this);
     m_start->setObjectName("primary");
-    m_stop = new QPushButton(tr("■ 강제 종료"), this);
+    m_stop = new QPushButton(Icons::make(Icons::Kind::Stop, Theme::color(Theme::Role::Error)), tr("강제 종료"), this);
     m_stop->setObjectName("danger");
     m_stop->setEnabled(false);
     buttons->addWidget(m_check);
@@ -72,6 +80,7 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
     m_counters->setTextFormat(Qt::RichText);
     m_timing = new QLabel(this);
     m_timing->setObjectName("hint");
+    m_outcome = new StatusLabel(this);  // 끝난 뒤의 오류 요약 (평가 전에는 비어 있다)
     controlLayout->addWidget(m_ready);
     controlLayout->addLayout(buttons);
     controlLayout->addSpacing(6);
@@ -79,6 +88,7 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
     controlLayout->addWidget(m_bar);
     controlLayout->addWidget(m_counters);
     controlLayout->addWidget(m_timing);
+    controlLayout->addWidget(m_outcome);
     controlLayout->addStretch(1);
     top->addWidget(controlCard, 4);
     outer->addLayout(top);
@@ -87,19 +97,16 @@ RunPage::RunPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(st
     auto* retryCard = new Card(tr("오류 건만 재수행 (직전 평가 결과 기준)"), this);
     auto* retryLayout = new QHBoxLayout(retryCard->body());
     retryLayout->setContentsMargins(0, 0, 0, 0);
-    const std::pair<const char*, fpe::CallStatus> kinds[] = {{"TIMEOUT", fpe::CallStatus::Timeout},
-                                                            {"CRASH", fpe::CallStatus::Crash},
-                                                            {"HOST_ERROR", fpe::CallStatus::HostError},
-                                                            {"FAIL", fpe::CallStatus::Fail},
-                                                            {"MISMATCH", fpe::CallStatus::Mismatch}};
-    for (const auto& [name, status] : kinds) {
-        auto* box = new QCheckBox(name, this);
+    for (fpe::CallStatus status : {fpe::CallStatus::Timeout, fpe::CallStatus::Crash, fpe::CallStatus::HostError, fpe::CallStatus::Fail,
+                                   fpe::CallStatus::Mismatch}) {
+        auto* box = new QCheckBox(QString::fromUtf8(fpe::toKorean(status)), this);
+        box->setToolTip(tr("로그 코드: %1").arg(fpe::toString(status)));
         box->setChecked(status == fpe::CallStatus::Timeout || status == fpe::CallStatus::Crash || status == fpe::CallStatus::HostError);
         retryLayout->addWidget(box);
         m_retryStatuses.push_back({box, status});
     }
     retryLayout->addStretch(1);
-    m_retry = new QPushButton(tr("선택한 오류 재수행"), this);
+    m_retry = new QPushButton(Icons::make(Icons::Kind::Retry), tr("선택한 오류 재수행"), this);
     m_retry->setToolTip(tr("성공한 템플릿과 비교 결과는 그대로 두고, 선택한 상태의 호출만 다시 실행해 새 결과 폴더를 만듭니다."));
     m_retry->setEnabled(false);
     retryLayout->addWidget(m_retry);
@@ -157,11 +164,12 @@ void RunPage::refreshReady() {
     QString why;
     if (m_state->readyToRun(&why)) {
         const fpe::Plan& p = *m_state->plan();
-        m_ready->show(tr("준비 완료: 템플릿 %1개, 비교 %2회 (본인 %3 / 타인 %4)")
-                          .arg(p.enrollSamples.size() + p.probeSamples.size())
-                          .arg(p.comparisons.size())
-                          .arg(p.genuineCount())
-                          .arg(p.impostorCount()),
+        m_ready->show(tr("준비 완료: 템플릿 %1개, 비교 %2회 (본인 %3 / 타인 %4) · 시드 %5")
+                          .arg(TextFormat::count(p.enrollSamples.size() + p.probeSamples.size()))
+                          .arg(TextFormat::count(p.comparisons.size()))
+                          .arg(TextFormat::count(p.genuineCount()))
+                          .arg(TextFormat::count(p.impostorCount()))
+                          .arg(p.seed),
                       StatusLabel::Kind::Ok);
         m_start->setEnabled(true);
     } else {
@@ -190,8 +198,8 @@ bool RunPage::preflight(bool interactive, bool askToContinue) {
     }
     QStringList lines;
     for (const std::string& issue : issues) {
-        lines << "• " + qs(issue);
-        onLog(1, tr("사전 점검: ") + qs(issue));
+        lines << "• " + uiText(issue);
+        onLog(1, tr("사전 점검: ") + uiText(issue));
     }
     if (interactive) {
         QMessageBox::warning(this, tr("사전 점검"), tr("다음 문제가 있습니다:\n\n") + lines.join("\n"));
@@ -260,6 +268,8 @@ void RunPage::launch(EvaluationThread* thread) {
     m_stop->setEnabled(true);
     setSettingsEnabled(false);
     m_bar->setValue(0);
+    m_outcome->clear();
+    m_lastPercent = -1;
     m_state->setRunning(true);
     m_thread->start();
 }
@@ -272,24 +282,26 @@ void RunPage::stop() {
 }
 
 void RunPage::onProgress(const fpe::Progress& p) {
-    const char* phaseNames[] = {"준비", "템플릿 추출 (Enroll / Attempt)", "비교 (Compare)", "마무리", "완료"};
-    m_phase->setText(tr("%1 — %2 / %3").arg(tr(phaseNames[static_cast<int>(p.phase)])).arg(p.done).arg(p.total));
-    if (p.overallTotal) m_bar->setValue(static_cast<int>(1000.0 * p.overallDone / p.overallTotal));
-    m_counters->setText(tr("성공 <b style='color:#18794e'>%1</b> · 실패 <b>%2</b> · 시간초과 <b style='color:#b25e09'>%3</b> · "
-                           "충돌 <b style='color:#c4320a'>%4</b> · 불일치 <b style='color:#c4320a'>%5</b> · 활성 프로세스 %6")
-                            .arg(p.ok)
-                            .arg(p.failed)
-                            .arg(p.timeouts)
-                            .arg(p.crashes)
-                            .arg(p.mismatches)
-                            .arg(p.workersAlive));
-    m_timing->setText(tr("경과 %1 · 남은 시간 %2 · %3 호출/초").arg(formatDuration(p.elapsedSec), formatDuration(p.etaSec)).arg(p.perSecond, 0, 'f', 1));
+    const QString phaseNames[] = {tr("준비"), tr("템플릿 추출 (등록 · 인식)"), tr("비교"), tr("마무리"), tr("완료")};
+    m_phase->setText(tr("%1 — %2 / %3").arg(phaseNames[static_cast<int>(p.phase)], TextFormat::count(p.done), TextFormat::count(p.total)));
+    if (p.overallTotal) {
+        m_bar->setValue(static_cast<int>(1000.0 * p.overallDone / p.overallTotal));
+        const int percent = static_cast<int>(100.0 * p.overallDone / p.overallTotal);
+        if (percent != m_lastPercent) emit progressChanged(m_lastPercent = percent);  // 사이드바 단계 표시용 (1% 단위)
+    }
+    const QString ok = Theme::hex(Theme::Role::Ok), warning = Theme::hex(Theme::Role::Warning), error = Theme::hex(Theme::Role::Error);
+    m_counters->setText(tr("성공 <b style='color:%7'>%1</b> · 실패 반환 <b>%2</b> · 시간 초과 <b style='color:%8'>%3</b> · "
+                           "충돌 <b style='color:%9'>%4</b> · 출력 불일치 <b style='color:%9'>%5</b> · 실행 중 프로세스 %6")
+                            .arg(TextFormat::count(p.ok), TextFormat::count(p.failed), TextFormat::count(p.timeouts), TextFormat::count(p.crashes),
+                                 TextFormat::count(p.mismatches), QString::number(p.workersAlive), ok, warning, error));
+    m_timing->setText(tr("경과 %1 · 남은 시간 %2 · 초당 %3회 호출").arg(TextFormat::duration(p.elapsedSec), TextFormat::duration(p.etaSec)).arg(p.perSecond, 0, 'f', 1));
 }
 
 void RunPage::onLog(int level, const QString& text) {
     const QString time = QDateTime::currentDateTime().toString("HH:mm:ss");
-    const char* color = level == 2 ? "#c4320a" : level == 1 ? "#b25e09" : "#1d2330";
-    m_log->appendHtml(QString("<span style='color:#8a93a3'>%1</span> <span style='color:%2'>%3</span>").arg(time, color, text.toHtmlEscaped()));
+    const Theme::Role role = level == 2 ? Theme::Role::Error : level == 1 ? Theme::Role::Warning : Theme::Role::Text;
+    m_log->appendHtml(QString("<span style='color:%1'>%2</span> <span style='color:%3'>%4</span>")
+                          .arg(Theme::hex(Theme::Role::Muted), time, Theme::hex(role), text.toHtmlEscaped()));
     m_log->verticalScrollBar()->setValue(m_log->verticalScrollBar()->maximum());
 }
 
@@ -310,8 +322,17 @@ void RunPage::onFinished() {
         QMessageBox::critical(this, tr("평가 실패"), error);
         return;
     }
-    m_phase->setText(run->cancelled ? tr("중단됨 — 완료된 비교까지 집계했습니다") : tr("완료 — %1").arg(formatDuration(run->elapsedSec)));
+    m_phase->setText(run->cancelled ? tr("중단됨 — 완료된 비교까지 집계했습니다") : tr("완료 — %1").arg(TextFormat::duration(run->elapsedSec)));
     if (!run->cancelled) m_bar->setValue(1000);
+    // 끝나자마자 오류가 있었는지 보여 준다 (자세한 건은 결과 화면의 실패 목록)
+    const fpe::StatusCounts summary = fpe::StatusCounts::from(*thread->plan(), *run);
+    const StatusLabel::Kind kind = summary.problems() ? StatusLabel::Kind::Error
+                                   : summary.calls() > summary.total(fpe::CallStatus::Ok) ? StatusLabel::Kind::Warning
+                                                                                          : StatusLabel::Kind::Ok;
+    const std::string causes = summary.describe();
+    m_outcome->show(causes.empty() ? tr("호출 %1회 모두 성공").arg(TextFormat::count(summary.calls()))
+                                   : tr("호출 %1회 중 %2").arg(TextFormat::count(summary.calls()), qs(causes)),
+                    kind);
     onLog(run->cancelled ? 1 : 0, tr("결과 폴더: %1").arg(pathq(run->runDir)));
     m_state->setResult({thread->database(), thread->plan(), run});
     m_retry->setEnabled(true);

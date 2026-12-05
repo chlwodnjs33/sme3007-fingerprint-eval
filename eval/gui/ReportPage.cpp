@@ -5,10 +5,15 @@
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QMessageBox>
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include "Card.h"
+#include "Icons.h"
+#include "MetricOptionsBox.h"
+#include "Theme.h"
 #include "eval/Errors.h"
 #include "eval/ReportGenerator.h"
 
@@ -31,7 +36,7 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
         {"평가 개요 (알고리즘·DB·규칙·환경)", &fpe::ReportItems::overview},
         {"FTE (등록 실패율)", &fpe::ReportItems::fte},
         {"FTA (인식 템플릿 실패율)", &fpe::ReportItems::fta},
-        {"REJ genuine / impostor", &fpe::ReportItems::rej},
+        {"REJ (본인 · 타인 비교 거부율)", &fpe::ReportItems::rej},
         {"EER", &fpe::ReportItems::eer},
         {"EER*", &fpe::ReportItems::eerStar},
         {"ZeroFMR", &fpe::ReportItems::zeroFmr},
@@ -45,9 +50,9 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
         {"K-NBTC 인증 기준 판정", &fpe::ReportItems::verdict},
         {"DET 곡선", &fpe::ReportItems::det},
         {"점수 분포", &fpe::ReportItems::distribution},
-        {"FMR(t) / FNMR(t) 곡선", &fpe::ReportItems::errorRates},
+        {"FMR(t) · FNMR(t) 곡선", &fpe::ReportItems::errorRates},
         {"ROC 곡선", &fpe::ReportItems::roc},
-        {"오류 및 이상 동작 목록", &fpe::ReportItems::failures},
+        {"오류 · 이상 동작 목록", &fpe::ReportItems::failures},
         {"부록: 적용 수식", &fpe::ReportItems::formulas},
     };
     int index = 0;
@@ -66,6 +71,17 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
     allRow->addStretch(1);
     grid->addLayout(allRow, 11, 0, 1, 2);
     left->addWidget(itemCard);
+
+    // ---- 적용 수식 (명세: 특정 항목은 적용 수식 선택). 결과 화면의 선택과 같은 값이다.
+    auto* formulaCard = new Card(tr("적용 수식"), this);
+    auto* formulaLayout = new QVBoxLayout(formulaCard->body());
+    formulaLayout->setContentsMargins(0, 0, 0, 0);
+    formulaLayout->addWidget(new MetricOptionsBox(m_state, this));
+    auto* formulaHint = new QLabel(tr("결과 화면에서 고른 수식과 같습니다. 리포트의 지표와 부록 \"적용 수식\"에 이 선택이 그대로 들어갑니다."), this);
+    formulaHint->setObjectName("hint");
+    formulaHint->setWordWrap(true);
+    formulaLayout->addWidget(formulaHint);
+    left->addWidget(formulaCard);
 
     // ---- 형식과 출력
     auto* formatCard = new Card(tr("형식 및 출력"), this);
@@ -112,9 +128,9 @@ ReportPage::ReportPage(AppState* state, QWidget* parent) : QWidget(parent), m_st
     auto* outputLayout = new QVBoxLayout(outputCard->body());
     outputLayout->setContentsMargins(0, 0, 0, 0);
     auto* buttons = new QHBoxLayout;
-    m_generate = new QPushButton(tr("리포트 생성"), this);
+    m_generate = new QPushButton(Icons::make(Icons::Kind::Document, Theme::color(Theme::Role::Card)), tr("리포트 만들기"), this);
     m_generate->setObjectName("primary");
-    m_openFolder = new QPushButton(tr("폴더 열기"), this);
+    m_openFolder = new QPushButton(Icons::make(Icons::Kind::Folder), tr("폴더 열기"), this);
     buttons->addWidget(m_generate);
     buttons->addWidget(m_openFolder);
     buttons->addStretch(1);
@@ -156,7 +172,7 @@ void ReportPage::refresh() {
     m_openFolder->setEnabled(haveResult);
     m_files->clear();
     if (haveResult) m_status->show(tr("평가 결과: %1").arg(pathq(m_state->result().run->runDir)), StatusLabel::Kind::Neutral);
-    else m_status->show(tr("먼저 평가를 실행하세요."), StatusLabel::Kind::Neutral);
+    else m_status->show(tr("평가 결과가 없습니다. 3단계에서 평가를 실행하거나 결과 화면에서 이전 결과를 불러오세요."), StatusLabel::Kind::Neutral);
 }
 
 void ReportPage::generate() {
@@ -185,13 +201,16 @@ void ReportPage::generate() {
         QApplication::restoreOverrideCursor();
     } catch (const fpe::EvalError& e) {
         QApplication::restoreOverrideCursor();
-        m_status->show(qs(e.what()), StatusLabel::Kind::Error);
+        m_status->show(uiText(e.what()), StatusLabel::Kind::Error);
         return;
     }
+    QStringList made;
     for (const fpe::fs::path& file : files.all) {
         auto* item = new QListWidgetItem(pathq(file.filename()) + "   —   " + pathq(file.parent_path()), m_files);
         item->setData(Qt::UserRole, pathq(file));
+        made << pathq(file);
     }
-    m_status->show(tr("%1개 파일을 생성했습니다. 두 번 클릭하면 열립니다.").arg(files.all.size()), StatusLabel::Kind::Ok);
+    m_state->setReportFiles(made);  // 사이드바 5단계에 "완료" 표시
+    m_status->show(tr("파일 %1개를 만들었습니다. 두 번 클릭하면 열립니다.").arg(files.all.size()), StatusLabel::Kind::Ok);
     if (!files.html.empty()) QDesktopServices::openUrl(QUrl::fromLocalFile(pathq(files.html)));
 }

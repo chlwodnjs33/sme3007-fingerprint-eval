@@ -8,7 +8,10 @@
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QScreen>
+#include <QScrollArea>
 #include <QStatusBar>
+#include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -17,6 +20,7 @@
 #include "RulesPage.h"
 #include "RunPage.h"
 #include "SetupPage.h"
+#include "TextFormat.h"
 
 namespace {
 enum Page { kSetup = 0, kRules, kRun, kResults, kReport };
@@ -36,34 +40,63 @@ MainWindow::MainWindow() : m_state(new AppState(this)) {
     m_pages->setObjectName("pages");
     m_runPage = new RunPage(m_state, this);
     for (QWidget* page : std::initializer_list<QWidget*>{new SetupPage(m_state, this), new RulesPage(m_state, this), m_runPage,
-                                                        new ResultsPage(m_state, this), new ReportPage(m_state, this)}) {
-        auto* wrapper = new QWidget(this);
-        auto* wrapperLayout = new QVBoxLayout(wrapper);
-        wrapperLayout->setContentsMargins(22, 18, 22, 18);
-        wrapperLayout->addWidget(page);
-        m_pages->addWidget(wrapper);
-    }
+                                                        new ResultsPage(m_state, this), new ReportPage(m_state, this)})
+        m_pages->addWidget(wrapPage(page));
     layout->addWidget(buildSidebar());
     layout->addWidget(m_pages, 1);
     setCentralWidget(central);
 
-    connect(m_navigation, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
-    connect(m_runPage, &RunPage::finished, this, [this] { m_navigation->setCurrentRow(kResults); });
+    connect(m_steps, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
+    connect(m_runPage, &RunPage::finished, this, [this] { m_steps->setCurrentRow(kResults); });
+    connect(m_runPage, &RunPage::progressChanged, this, [this](int percent) {
+        m_runPercent = percent;
+        updateSteps();
+    });
     connect(m_state, &AppState::runningChanged, this, [this](bool running) {
-        // 평가 중에는 입력(설정, 규칙)을 바꿀 수 없게 한다
-        for (int page : {kSetup, kRules}) {
-            QListWidgetItem* item = m_navigation->item(page);
-            item->setFlags(running ? item->flags() & ~Qt::ItemIsEnabled : item->flags() | Qt::ItemIsEnabled);
-        }
+        if (!running) m_runPercent = -1;
+        updateSteps();  // 평가 중에는 입력(설정, 규칙) 단계가 잠긴다
         updateStatus();
     });
-    for (auto signal : {&AppState::setupChanged, &AppState::planChanged, &AppState::resultChanged})
+    for (auto signal : {&AppState::setupChanged, &AppState::planChanged, &AppState::resultChanged, &AppState::metricsChanged,
+                        &AppState::reportChanged}) {
         connect(m_state, signal, this, &MainWindow::updateStatus);
+        connect(m_state, signal, this, &MainWindow::updateSteps);
+    }
 
     buildMenu();
-    m_navigation->setCurrentRow(kSetup);
+    m_steps->setCurrentRow(kSetup);
     updateStatus();
-    resize(1280, 820);
+    updateSteps();
+    fitToScreen();
+}
+
+QWidget* MainWindow::wrapPage(QWidget* page) {
+    // 창이 페이지보다 작으면(작은 노트북, 프로젝터) 잘리지 않고 스크롤된다
+    auto* scroll = new QScrollArea(this);
+    scroll->setObjectName("pageScroll");
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    auto* wrapper = new QWidget(scroll);
+    auto* wrapperLayout = new QVBoxLayout(wrapper);
+    wrapperLayout->setContentsMargins(22, 18, 22, 18);
+    wrapperLayout->addWidget(page);
+    wrapper->setMinimumSize(980, 600);
+    scroll->setWidget(wrapper);
+    return scroll;
+}
+
+// 기본 크기 1280 × 820을 쓰되, 화면이 작으면(1366 × 768, 150% 배율 노트북 등) 화면 안에 들어오게 줄인다
+void MainWindow::fitToScreen() {
+    const QScreen* screen = QApplication::primaryScreen();
+    if (!screen) {
+        resize(1280, 820);
+        return;
+    }
+    const QRect available = screen->availableGeometry();
+    const int width = std::min(1280, available.width() - 40);
+    const int height = std::min(820, available.height() - 60);  // 제목 표시줄 높이만큼 남긴다
+    resize(width, height);
+    move(available.left() + (available.width() - width) / 2, available.top() + std::max(0, (available.height() - height - 30) / 2));
 }
 
 QWidget* MainWindow::buildSidebar() {
@@ -71,32 +104,78 @@ QWidget* MainWindow::buildSidebar() {
     sidebar->setObjectName("sidebar");
     auto* layout = new QVBoxLayout(sidebar);
     layout->setContentsMargins(0, 18, 0, 12);
+    layout->setSpacing(0);
     auto* brand = new QLabel(tr("FpEval"), sidebar);
     brand->setObjectName("brand");
-    auto* subtitle = new QLabel(tr("K-NBTC 지문 DLL 평가"), sidebar);
+    auto* subtitle = new QLabel(tr("지문인식 알고리즘 성능 평가"), sidebar);
     subtitle->setObjectName("brandSub");
-    m_navigation = new QListWidget(sidebar);
-    m_navigation->setObjectName("nav");
-    for (const QString& step : {tr("1  시험 설정"), tr("2  시험 규칙"), tr("3  실행"), tr("4  결과"), tr("5  리포트")}) m_navigation->addItem(step);
+    m_steps = new StepList(sidebar);
+    for (const QString& step : {tr("시험 설정"), tr("시험 규칙"), tr("실행"), tr("결과"), tr("리포트")}) m_steps->addStep(step);
+    auto* foot = new QLabel(tr("K-NBTC 지문 DLL 규격\nKISA_Enroll · Attempt · Compare"), sidebar);
+    foot->setObjectName("sidebarFoot");
     layout->addWidget(brand);
+    layout->addSpacing(2);
     layout->addWidget(subtitle);
-    layout->addSpacing(16);
-    layout->addWidget(m_navigation, 1);
-    sidebar->setFixedWidth(190);
+    layout->addSpacing(18);
+    layout->addWidget(m_steps, 1);
+    layout->addWidget(foot);
+    sidebar->setFixedWidth(220);
     return sidebar;
+}
+
+void MainWindow::updateSteps() {
+    using State = StepList::State;
+    const bool running = m_state->isRunning();
+    const AppState::DllStatus& dll = m_state->dll();
+    const auto db = m_state->database();
+    const auto plan = m_state->plan();
+    const AppState::Result& result = m_state->result();
+
+    // 1. 시험 설정
+    QString setup;
+    if (!dll.ok) setup = tr("DLL을 고르세요");
+    else if (m_state->isDatabaseLoading()) setup = tr("DB 읽는 중…");
+    else if (!db) setup = tr("테스트 DB를 고르세요");
+    else setup = tr("%1 · DB %2장").arg(QFileInfo(dll.path).fileName()).arg(db->samples().size());
+    m_steps->setStep(kSetup, running ? State::Locked : (dll.ok && db ? State::Done : State::Pending), setup);
+
+    // 2. 시험 규칙
+    const QString rules = plan && !plan->comparisons.empty()
+                              ? tr("비교 %1회 · 시드 %2").arg(TextFormat::count(plan->comparisons.size())).arg(plan->seed)
+                              : tr("DB를 고르면 계획이 생깁니다");
+    m_steps->setStep(kRules, running ? State::Locked : (plan && !plan->comparisons.empty() ? State::Done : State::Pending), rules);
+
+    // 3. 실행
+    QString run = tr("평가 시작 전");
+    if (running) run = m_runPercent >= 0 ? tr("실행 중 · %1%").arg(m_runPercent) : tr("실행 중");
+    else if (result.valid()) run = result.run->cancelled ? tr("중단됨 (완료분 집계)") : tr("완료 · %1").arg(TextFormat::duration(result.run->elapsedSec));
+    m_steps->setStep(kRun, result.valid() && !running ? State::Done : State::Pending, run);
+
+    // 4. 결과
+    const QString results = result.valid() ? tr("EER %1").arg(TextFormat::percent(m_state->metrics().eer.eer)) : tr("결과 없음");
+    m_steps->setStep(kResults, result.valid() ? State::Done : State::Pending, results);
+
+    // 5. 리포트
+    const QStringList& files = m_state->reportFiles();
+    m_steps->setStep(kReport, files.isEmpty() ? State::Pending : State::Done,
+                     files.isEmpty() ? (result.valid() ? tr("리포트를 만드세요") : tr("결과가 있어야 합니다")) : tr("파일 %1개 생성").arg(files.size()));
 }
 
 void MainWindow::captureScreens(const QString& dir, const QString& dll, const QString& db, int iType, bool autorun) {
     QDir().mkpath(dir);  // 폴더가 없으면 처음 화면들이 저장되지 않는다
     if (!dll.isEmpty()) m_state->setDll(dll);
     if (!db.isEmpty()) m_state->setDatabase(db, fpe::NamingScheme::Auto);
+    while (m_state->isDatabaseLoading()) {  // DB는 백그라운드에서 읽으므로 끝날 때까지 기다린다
+        QApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(5);
+    }
     if (iType > 0) m_state->setIType(iType);
     AppState::Folders folders = m_state->folders();
     folders.output = dir + "/runs";
     folders.templates = dir + "/templates";
     m_state->setFolders(folders);
     auto shot = [this, dir](int page, const QString& name) {
-        m_navigation->setCurrentRow(page);
+        m_steps->setCurrentRow(page);
         for (int i = 0; i < 5; ++i) QApplication::processEvents();
         grab().save(dir + "/" + name + ".png");
     };
@@ -121,6 +200,11 @@ void MainWindow::captureScreens(const QString& dir, const QString& dll, const QS
 
 void MainWindow::buildMenu() {
     QMenu* file = menuBar()->addMenu(tr("파일(&F)"));
+    for (int page = kSetup; page <= kReport; ++page)  // Ctrl+1 ~ Ctrl+5 로 단계 이동 (시연할 때 편하다)
+        file->addAction(tr("%1단계로 이동").arg(page + 1), QKeySequence(Qt::CTRL | (Qt::Key_1 + page)), this, [this, page] {
+            if (m_steps->item(page)->flags() & Qt::ItemIsEnabled) m_steps->setCurrentRow(page);
+        });
+    file->addSeparator();
     file->addAction(tr("종료"), QKeySequence::Quit, this, &QWidget::close);
     QMenu* help = menuBar()->addMenu(tr("도움말(&H)"));
     help->addAction(tr("FpEval 정보 / 오픈소스 고지"), this, &MainWindow::showAbout);
@@ -129,10 +213,13 @@ void MainWindow::buildMenu() {
 void MainWindow::updateStatus() {
     QStringList parts;
     const AppState::DllStatus& dll = m_state->dll();
-    parts << (dll.ok ? tr("알고리즘: %1 (%2-bit)").arg(QFileInfo(dll.path).fileName()).arg(dll.bits) : tr("알고리즘: 미선택"));
-    parts << (m_state->database() ? tr("DB: %1장").arg(m_state->database()->samples().size()) : tr("DB: 미선택"));
-    if (m_state->plan()) parts << tr("비교 %1회").arg(m_state->plan()->comparisons.size());
+    parts << (dll.ok ? tr("알고리즘: %1 (%2비트)").arg(QFileInfo(dll.path).fileName()).arg(dll.bits) : tr("알고리즘: 선택 안 함"));
+    if (m_state->isDatabaseLoading()) parts << tr("DB: 읽는 중…");
+    else parts << (m_state->database() ? tr("DB: %1장").arg(m_state->database()->samples().size()) : tr("DB: 선택 안 함"));
+    if (m_state->plan()) parts << tr("비교 %1회").arg(TextFormat::count(m_state->plan()->comparisons.size()));
     if (m_state->isRunning()) parts << tr("● 평가 실행 중");
+    else if (m_state->result().valid())
+        parts << (m_state->result().run->cancelled ? tr("마지막 평가: 중단됨") : tr("마지막 평가: 완료 (%1)").arg(pathq(m_state->result().run->runDir.filename())));
     statusBar()->showMessage(parts.join("   |   "));
 }
 

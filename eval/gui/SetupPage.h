@@ -5,7 +5,8 @@
 #include <QWidget>
 
 #include "AppState.h"
-#include "Widgets.h"
+#include "PathEdit.h"
+#include "StatusLabel.h"
 
 class SetupPage : public QWidget {
     Q_OBJECT

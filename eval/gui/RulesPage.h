@@ -10,7 +10,7 @@
 #include <QWidget>
 
 #include "AppState.h"
-#include "Widgets.h"
+#include "StatusLabel.h"
 
 class RulesPage : public QWidget {
     Q_OBJECT
@@ -26,6 +26,7 @@ private:
     void loadPlan();
     void refreshPlan();
     void updateEnabled();
+    bool usesRandom() const;
 
     AppState* m_state;
     bool m_updating = false;  // controlsFromRules 중에는 rulesFromControls를 막는다

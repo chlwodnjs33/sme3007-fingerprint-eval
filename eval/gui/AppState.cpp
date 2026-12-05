@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <thread>
 
+#include "DatabaseLoader.h"
 #include "eval/AlgoWorker.h"
 #include "eval/DllFile.h"
 #include "eval/Errors.h"
@@ -21,6 +22,11 @@
 AppState::AppState(QObject* parent) : QObject(parent) {
     m_runSettings.workers = static_cast<int>(std::max(1u, std::min(16u, std::thread::hardware_concurrency())));
     m_rules = fpe::PlanRules::preset(fpe::PlanRules::Preset::FvcProtocol);
+}
+
+AppState::~AppState() {
+    // 실행 중인 QThread 객체를 지우면 프로그램이 끝나 버리므로, 남은 DB 읽기 스레드를 기다린다
+    for (DatabaseLoader* loader : findChildren<DatabaseLoader*>()) loader->wait();
 }
 
 // ================================================================== 1. 시험 설정
@@ -37,7 +43,7 @@ void AppState::setDll(const QString& path) {
             try {
                 fpe::AlgoWorker::findHostExecutable(m_dll.bits);
             } catch (const fpe::AlgorithmError& e) {
-                hostProblem = qs(e.what());
+                hostProblem = uiText(e.what());
             }
             if (!missing.isEmpty()) {
                 m_dll.message = tr("%1-bit DLL, 필수 함수 없음: %2").arg(m_dll.bits).arg(missing.join(", "));
@@ -50,7 +56,7 @@ void AppState::setDll(const QString& path) {
                                     .arg(qs(fpe::Sha256::ofFile(qpath(path))).left(16));
             }
         } catch (const fpe::AlgorithmError& e) {  // PE 파일이 아님
-            m_dll.message = tr("사용할 수 없는 파일: %1").arg(qs(e.what()));
+            m_dll.message = tr("사용할 수 없는 파일: %1").arg(uiText(e.what()));
         }
     }
     emit setupChanged();
@@ -61,19 +67,33 @@ void AppState::setDatabase(const QString& path, fpe::NamingScheme scheme) {
     m_namingScheme = scheme;
     m_database.reset();
     m_databaseInfo.clear();
+    m_iTypeChosen = false;
+    if (m_loader) {
+        m_loader->disconnect(this);  // 앞서 고른 폴더의 결과는 버린다 (그 스레드는 끝나면 스스로 지워진다)
+        m_loader = nullptr;
+    }
     if (!path.isEmpty()) {
-        auto db = std::make_shared<fpe::Database>();
-        try {
-            db->scan(qpath(path), scheme);
-            // 이름만 다르고 내용이 같은 영상은 서로 비교하지 않도록 해시를 계산한다
-            const size_t duplicates = db->computeContentHashes();
-            m_databaseInfo = qs(db->summary()) + tr(" · 파일명 규칙: ") + qs(db->schemeName());
-            if (duplicates) m_databaseInfo += tr(" · 내용이 같은 영상 %1장 (서로 비교하지 않음)").arg(duplicates);
-            guessIType(*db);
-            m_database = db;
-        } catch (const fpe::EvalError& e) {
-            m_databaseInfo = qs(e.what());
-        }
+        m_loader = new DatabaseLoader(path, scheme, this);
+        DatabaseLoader* loader = m_loader;
+        connect(loader, &QThread::finished, this, [this, loader] { onDatabaseLoaded(loader); });
+        connect(loader, &QThread::finished, loader, &QObject::deleteLater);
+        m_databaseInfo = tr("영상을 읽는 중입니다…");
+        loader->start();
+    }
+    emit setupChanged();
+    useRulePlan();
+}
+
+void AppState::onDatabaseLoaded(DatabaseLoader* loader) {
+    if (loader != m_loader) return;  // 그사이 다른 폴더를 골랐다
+    m_loader = nullptr;
+    if (const std::shared_ptr<fpe::Database> db = loader->database()) {
+        m_databaseInfo = uiText(db->summary()) + tr(" · 파일명 규칙: ") + uiText(db->schemeName());
+        if (loader->duplicates()) m_databaseInfo += tr(" · 내용이 같은 영상 %1장 (서로 비교하지 않음)").arg(loader->duplicates());
+        if (!m_iTypeChosen) guessIType(*db);
+        m_database = db;
+    } else {
+        m_databaseInfo = uiText(loader->error());
     }
     emit setupChanged();
     useRulePlan();
@@ -99,6 +119,7 @@ void AppState::guessIType(const fpe::Database& db) {
 
 void AppState::setIType(int iType) {
     m_iType = iType;
+    m_iTypeChosen = true;
     emit setupChanged();
 }
 
@@ -118,7 +139,8 @@ void AppState::useRulePlan() {
 
 void AppState::loadPlanFile(const QString& file) {
     if (!m_database) throw fpe::EvalError(us(tr("먼저 테스트 DB를 선택하세요.")));
-    m_fullPlan = std::make_shared<const fpe::Plan>(fpe::PlanFile::load(*m_database, qpath(file)));  // 실패하면 여기서 예외
+    // 비교쌍 목록(seed 줄 없음)은 규칙 화면의 seed로 순서를 섞는다. 저장한 계획은 그대로 재현한다.
+    m_fullPlan = std::make_shared<const fpe::Plan>(fpe::PlanFile::load(*m_database, qpath(file), false, m_rules.seed));  // 실패하면 예외
     m_planFile = file;
     applyPartial();
     emit planChanged();
@@ -161,10 +183,11 @@ bool AppState::readyToRun(QString* why) const {
         if (why) *why = reason;
         return false;
     };
-    if (!m_dll.ok) return notReady(tr("평가할 알고리즘 DLL을 선택하세요."));
-    if (!m_database) return notReady(tr("테스트 DB 폴더를 선택하세요."));
-    if (!m_plan || m_plan->comparisons.empty()) return notReady(tr("시험 계획에 비교 쌍이 없습니다."));
-    if (m_folders.output.isEmpty()) return notReady(tr("평가 결과 저장 폴더를 선택하세요."));
+    if (!m_dll.ok) return notReady(tr("1단계에서 평가할 알고리즘 DLL을 선택하세요."));
+    if (isDatabaseLoading()) return notReady(tr("테스트 DB의 영상을 읽는 중입니다…"));
+    if (!m_database) return notReady(tr("1단계에서 테스트 DB 폴더를 선택하세요."));
+    if (!m_plan || m_plan->comparisons.empty()) return notReady(tr("시험 계획에 비교가 없습니다. 2단계에서 규칙을 확인하세요."));
+    if (m_folders.output.isEmpty()) return notReady(tr("1단계에서 평가 로그 저장 폴더를 선택하세요."));
     return true;
 }
 
@@ -176,9 +199,16 @@ void AppState::setRunning(bool running) {
 // ================================================================== 4. 결과
 void AppState::setResult(const Result& result) {
     m_result = result;
+    m_reportFiles.clear();  // 새 결과에는 아직 리포트가 없다
     if (m_result.valid()) m_metrics = m_result.run->metrics(*m_result.plan);
     emit resultChanged();
     emit metricsChanged();
+    emit reportChanged();
+}
+
+void AppState::setReportFiles(const QStringList& files) {
+    m_reportFiles = files;
+    emit reportChanged();
 }
 
 void AppState::loadRunFolder(const QString& dir) {

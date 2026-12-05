@@ -1,10 +1,10 @@
-// 메인 창: 왼쪽 단계 목록(설정 → 규칙 → 실행 → 결과 → 리포트)과 페이지들, 공유 상태(AppState).
+// 메인 창: 왼쪽 단계 표시(설정 → 규칙 → 실행 → 결과 → 리포트)와 페이지들, 공유 상태(AppState).
 #pragma once
-#include <QListWidget>
 #include <QMainWindow>
 #include <QStackedWidget>
 
 #include "AppState.h"
+#include "StepList.h"
 
 class RunPage;
 
@@ -20,12 +20,16 @@ protected:
 
 private:
     QWidget* buildSidebar();
+    QWidget* wrapPage(QWidget* page);  // 여백 + 창이 작을 때 스크롤
     void buildMenu();
+    void fitToScreen();
     void updateStatus();
+    void updateSteps();  // 단계마다 완료 여부와 한 줄 요약
     void showAbout();
 
     AppState* m_state;
-    QListWidget* m_navigation;
+    StepList* m_steps;
     QStackedWidget* m_pages;
     RunPage* m_runPage;
+    int m_runPercent = -1;  // 실행 중 진행률 (실행 중이 아니면 -1)
 };

@@ -7,12 +7,14 @@
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
+#include "Card.h"
 #include "eval/Errors.h"
 #include "eval/Image.h"
 
 SetupPage::SetupPage(AppState* state, QWidget* parent) : QWidget(parent), m_state(state) {
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(14);  // 카드 사이 간격을 다른 화면과 같게
     auto* left = new QVBoxLayout;
     left->setSpacing(14);
 
@@ -21,7 +23,7 @@ SetupPage::SetupPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     auto* algorithmForm = new QFormLayout(algorithmCard->body());
     algorithmForm->setContentsMargins(0, 0, 0, 0);
     m_dll = new PathEdit(PathEdit::Mode::OpenFile, tr("지문인식 DLL (*.dll)"), this);
-    m_dll->setPlaceholder(tr("KISA_Enroll / KISA_Attempt / KISA_Compare 를 제공하는 DLL"));
+    m_dll->setPlaceholder(tr("KISA_Enroll · KISA_Attempt · KISA_Compare 함수가 있는 DLL"));
     m_dllInfo = new StatusLabel(this);
     algorithmForm->addRow(tr("DLL 파일"), m_dll);
     algorithmForm->addRow(QString(), m_dllInfo);
@@ -39,12 +41,12 @@ SetupPage::SetupPage(AppState* state, QWidget* parent) : QWidget(parent), m_stat
     m_scheme->addItem(tr("손가락별 하위 폴더"), static_cast<int>(fpe::NamingScheme::FolderPerSubject));
     m_iType = new QComboBox(this);
     for (const fpe::SensorProfile& sensor : fpe::SensorProfile::all())
-        m_iType->addItem(QString("%1 - %2  (%3 × %4)  %5")
+        m_iType->addItem(tr("%1: %2 (%3 × %4) — %5")
                              .arg(sensor.iType)
-                             .arg(sensor.name)
+                             .arg(QString::fromUtf8(sensor.name))
                              .arg(sensor.width)
                              .arg(sensor.height)
-                             .arg(sensor.description),
+                             .arg(uiText(sensor.description)),  // 센서 설명은 영어 원문 → 한국어
                          sensor.iType);
     m_databaseInfo = new StatusLabel(this);
     databaseForm->addRow(tr("DB 폴더"), m_database);
@@ -121,6 +123,7 @@ void SetupPage::refresh() {
     if (dll.path.isEmpty()) m_dllInfo->show(tr("DLL을 선택하세요."), StatusLabel::Kind::Neutral);
     else m_dllInfo->show(dll.message, dll.ok ? StatusLabel::Kind::Ok : StatusLabel::Kind::Error);
     if (m_state->databasePath().isEmpty()) m_databaseInfo->show(tr("지문 영상 폴더를 선택하세요."), StatusLabel::Kind::Neutral);
+    else if (m_state->isDatabaseLoading()) m_databaseInfo->show(m_state->databaseInfo(), StatusLabel::Kind::Neutral);
     else m_databaseInfo->show(m_state->databaseInfo(), m_state->database() ? StatusLabel::Kind::Ok : StatusLabel::Kind::Error);
     updatePreview();
 }
@@ -129,7 +132,7 @@ void SetupPage::updatePreview() {
     const auto db = m_state->database();
     if (!db) {
         m_preview->setPixmap({});
-        m_preview->setText(tr("DB를 선택하면 첫 영상이 표시됩니다."));
+        m_preview->setText(m_state->isDatabaseLoading() ? tr("영상을 읽는 중입니다…") : tr("DB를 선택하면 첫 영상이 표시됩니다."));
         m_previewInfo->clear();
         return;
     }
@@ -140,7 +143,7 @@ void SetupPage::updatePreview() {
         image = fpe::loadImage(sample.path, sensor ? sensor->width : 0, sensor ? sensor->height : 0);
     } catch (const fpe::ImageError& e) {
         m_preview->setPixmap({});
-        m_preview->setText(qs(e.what()));
+        m_preview->setText(uiText(e.what()));
         return;
     }
     const QImage view(image.pixels.data(), image.width, image.height, image.width, QImage::Format_Grayscale8);

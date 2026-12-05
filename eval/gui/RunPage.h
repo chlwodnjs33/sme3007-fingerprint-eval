@@ -13,7 +13,7 @@
 
 #include "AppState.h"
 #include "EvaluationThread.h"
-#include "Widgets.h"
+#include "StatusLabel.h"
 
 class RunPage : public QWidget {
     Q_OBJECT
@@ -24,7 +24,8 @@ public:
     void startUnattended() { start(false); }  // 대화상자 없이 시작 (자동 화면 캡처용)
 
 signals:
-    void finished();  // 평가 결과가 나왔다 (중단된 경우 포함)
+    void finished();                    // 평가 결과가 나왔다 (중단된 경우 포함)
+    void progressChanged(int percent);  // 전체 진행률이 1% 바뀔 때마다
 
 private:
     void start(bool interactive = true);
@@ -44,9 +45,10 @@ private:
     QCheckBox* m_saveTemplates;
     QPushButton *m_check, *m_start, *m_stop, *m_retry;
     std::vector<std::pair<QCheckBox*, fpe::CallStatus>> m_retryStatuses;  // 재수행할 상태 선택
-    StatusLabel* m_ready;
+    StatusLabel *m_ready, *m_outcome;
     QLabel *m_phase, *m_counters, *m_timing;
     QProgressBar* m_bar;
     QPlainTextEdit* m_log;
+    int m_lastPercent = -1;
     EvaluationThread* m_thread = nullptr;  // 실행 중인 평가 (없으면 nullptr)
 };

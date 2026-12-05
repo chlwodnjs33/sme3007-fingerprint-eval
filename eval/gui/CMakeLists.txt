@@ -1,10 +1,23 @@
 # Qt 6 Widgets GUI 평가 프로그램 (FpEval.exe)
 set(CMAKE_AUTOMOC ON)  # Q_OBJECT 클래스의 시그널/슬롯 코드를 Qt moc가 자동 생성
+set(CMAKE_AUTORCC ON)  # FpEval.qrc(스타일시트)를 실행 파일 안에 넣는다
 add_executable(FpEval WIN32
   main.cpp
   QtConvert.h
   AppState.h AppState.cpp
-  Widgets.h Widgets.cpp
+  FpEval.qrc FpEval.qss
+  Theme.h Theme.cpp
+  Icons.h Icons.cpp
+  TextFormat.h TextFormat.cpp
+  PathEdit.h PathEdit.cpp
+  ChartView.h ChartView.cpp
+  Card.h Card.cpp
+  StatusLabel.h StatusLabel.cpp
+  MetricTile.h MetricTile.cpp
+  StepDelegate.h StepDelegate.cpp
+  StepList.h StepList.cpp
+  DatabaseLoader.h DatabaseLoader.cpp
+  MetricOptionsBox.h MetricOptionsBox.cpp
   EvaluationThread.h EvaluationThread.cpp
   SetupPage.h SetupPage.cpp
   RulesPage.h RulesPage.cpp
