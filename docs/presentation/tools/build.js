@@ -179,7 +179,7 @@ pres.addSection({ title: "시작" });
     ["4", "객체지향 설계", "클래스 설계, 수업 내용의 적용"],
     ["5", "시연", "시험 설정부터 리포트, 오류 감지까지"],
     ["6", "요구사항과 검증", "명세 요구사항 대응, 테스트와 검증"],
-    ["7", "개발 과정", "개발 환경 · AI 활용 · 역할 분담 · 참고 문헌"],
+    ["7", "개발 과정", "개발 환경 · AI 활용 · 역할 분담 · 참조 문헌 및 코드"],
   ];
   parts.forEach((p, i) => {
     const y = 1.75 + i * 0.72;
@@ -451,19 +451,20 @@ pres.addSection({ title: "평가 프로그램" });
   const s = content("성능 지표 계산", "평가 프로그램");
   spec(s, "FTE · REJ · FMR · FNMR(7쪽), EER · EER*(8쪽), ZeroFMR · ZeroFNMR · FMR100 · FMR1000 · 시간 · 크기(9쪽)");
   const rows = [[H("지표"), H("명세"), H("코드")],
+    [C("FTE · REJ", { bold: true }), C("등록 실패율 · 수행한 비교 중 실패율(본인 · 타인)"), C("MetricsCalculator")],
     [C("FMR(t)", { bold: true }), C("N_I,s≥t / N_I (실패 포함 전체 타인)"), C("MetricsCalculator")],
     [C("FNMR(t)", { bold: true }), C("(N_G,EF + N_G,MF + N_G,s<t) / N_G"), C("MetricsCalculator")],
     [C("EER", { bold: true }), C("t₁ = max{FNMR≤FMR}, t₂ = min{FNMR≥FMR}"), C("FvcEerEstimator")],
     [C("EER*", { bold: true }), C("성공한 비교만으로 FMR* · FNMR*"), C("MetricsCalculator")],
     [C("기타\n(9쪽)", { bold: true }), C("Zero 2종 · FMR100 · FMR1000 · 시간 · 크기"), C("MetricsCalculator")]];
-  table(s, rows, { x: M, y: 2.5, w: 7.2, colW: [1.0, 4.25, 1.95], rowH: 0.47, fontSize: 15 });
+  table(s, rows, { x: M, y: 2.45, w: 7.2, colW: [1.1, 4.15, 1.95], rowH: 0.42, fontSize: 14 });
   s.addText([
     { text: "for (size_t i = 0; i < last; ++i) {\n", options: {} },
     { text: "    if (c[i].fnmr <= c[i].fmr) i1 = i;            // 가장 큰 t₁\n", options: {} },
     { text: "    if (i2 < 0 && c[i].fnmr >= c[i].fmr) i2 = i;  // 가장 작은 t₂\n", options: {} },
     { text: "}\n", options: {} },
     { text: "r.eer = 0.5 * (r.low + r.high);  // [low, high]의 가운데", options: {} },
-  ], { x: M, y: 5.55, w: 7.2, h: 1.2, fontFace: "Consolas", fontSize: 13, color: INK, fill: { color: PANEL }, margin: 8, valign: "middle", isTextBox: true });
+  ], { x: M, y: 5.8, w: 7.2, h: 1.1, fontFace: "Consolas", fontSize: 12, color: INK, fill: { color: PANEL }, margin: 8, valign: "middle", isTextBox: true });
   caption(s, "왼쪽 코드: eval/core/src/FvcEerEstimator.cpp (줄였음)", { x: 8.15, y: 6.45, w: 4.58, h: 0.28 });
   label(s, "검증", 8.15, 2.5, 4.6);
   bullets(s, [
@@ -501,7 +502,7 @@ pres.addSection({ title: "평가 프로그램" });
 // 19. ⑨ 설치
 {
   const s = content("설치 파일과 배포", "평가 프로그램");
-  spec(s, "실행 코드(DLL, EXE)와 구동에 필요한 파일을 제출 (14쪽), 단일 설치 파일");
+  spec(s, "실행 코드(DLL, EXE)와 구동에 필요한 파일 제출 (14쪽), 설치 패키지까지 배포 (2쪽)");
   image(s, A + "installer_components.png", M, 2.5, 5.2, 5.2 * 460 / 595);  // 595 × 460 캡처
   caption(s, "설치 마법사: 구성 요소 선택 (전체 설치)", { x: M, y: 2.5 + 5.2 * 460 / 595 + 0.05, w: 5.2, h: 0.25 });
   const rows = [[H("항목"), H("내용")],
@@ -522,7 +523,7 @@ pres.addSection({ title: "객체지향 설계" });
 // 17. ⑧ 상속 구조
 {
   const s = content("클래스 설계: 추상 클래스와 파생 클래스", "객체지향 설계");
-  spec(s, "객체지향 설계 (13쪽): 바뀌는 부분은 추상 클래스와 파생 클래스로 분리, 클래스 하나당 파일 하나");
+  spec(s, "객체지향 설계 (13쪽 평가 항목). 팀 설계 원칙: 바뀌는 부분은 추상 · 파생 클래스로 분리, 클래스 하나당 파일 하나");
   const groups = [
     ["Chart", "DetChart · ScoreDistributionChart · ErrorRateChart · RocChart", "그래프 4종"],
     ["Canvas", "SvgCanvas · PdfCanvas · EmfCanvas", "그림 파일 3종"],
@@ -607,7 +608,7 @@ pres.addSection({ title: "시연" });
     "0:50 실행: 병렬 16개 프로세스로 평가 시작 → 진행률, 상태별 호출 수 칸 → 끝나면 결과 화면으로 자동 이동.\n" +
     "0:56 결과: EER 2.183 %, K-NBTC 기준(EER ≤ 1 %) 미달 표시. 1:02 EER 계산을 선형 보간으로 바꾸면 2.222 %, 다시 FVC 추정으로 2.183 %. 그래프 탭: DET 곡선, 점수 분포, FMR/FNMR, ROC.\n" +
     "1:22 리포트: 리포트 만들기 → 브라우저에 report.html → 리포트 폴더의 figures에 그래프가 SVG · PDF · EMF로 따로 저장된다.\n" +
-    "2:02 오류 감지: DLL을 설치 폴더 testdll의 dummy_crash.dll(32비트)로 바꿔 실행 → 충돌이 나도 평가는 끝까지 진행 → 판정 '결과 무효'(FTE · FTA 5 % 이상) → 오류 목록 탭에 영상별 오류. (이 장면은 EER 계산이 선형 보간이라 44.444 %, B2 캡처는 FVC 추정 44.365 %)\n" +
+    "2:02 오류 감지 (2:02부터는 '실패 반환' 수정 후 다시 녹화한 장면): DLL을 설치 폴더 testdll의 dummy_crash.dll(32비트)로 바꿈 → 2:30 실행: 충돌 칸이 올라가고 실패 반환은 0 그대로, 평가는 끝까지 진행 → 2:31 결과: 판정 '결과 무효'(FTE · FTA 5 % 이상), 호출 오류 14건(충돌 14, 미수행 56), EER 44.365 % → 2:35 EER 계산을 선형 보간으로 바꾸면 44.444 %, 되돌림 → 2:38 그래프 탭 → 2:44 오류 목록 탭에 영상별 오류.\n" +
     "영상이 재생되지 않으면: 백업 슬라이드 B1(정상 흐름), B2(오류 감지), B3(리포트). 원본 영상: docs/presentation/media/demo.mp4");
 }
 // =====================================================================================================
@@ -666,8 +667,8 @@ pres.addSection({ title: "개발 과정" });
     [C("빌드", { bold: true }), C("CMake, 설치 파일 빌드 스크립트(PowerShell)")],
     [C("GUI", { bold: true }), C("Qt 6.8.3 Widgets · Svg (LGPL v3, 동적 링크)")],
     [C("설치 파일", { bold: true }), C("Inno Setup 6")],
-    [C("버전 관리", { bold: true }), C("Git, GitHub 비공개 저장소")],
-    [C("자체 도구", { bold: true }), C("fpbench · fpviz · dllcheck (C++), compare.py · dll_smoke.py (Python)")],
+    [C("버전 관리", { bold: true }), C("Git, GitHub 공개 저장소")],
+    [C("자체 도구", { bold: true }), C("fpbench · fpviz · dllcheck (C++), compare.py · dll_smoke.py (Python, 점검용 · 설치본 미포함)")],
     [C("테스트 데이터", { bold: true }), C("FVC2000 DB3 · 2002 DB3 · 2004 DB1 (각 80장)")]];
   table(s, rows, { x: M, y: 1.8, w: 7.6, colW: [2.1, 5.5], rowH: 0.54, fontSize: 16 });
   label(s, "직접 구현한 것 (외부 라이브러리 없이)", 8.5, 1.8, 4.23);
@@ -680,19 +681,30 @@ pres.addSection({ title: "개발 과정" });
 {
   const s = content("AI 활용", "개발 과정");
   // 왼쪽: 팀이 한 일 (판단 · 결정 · 확인), 오른쪽: AI가 도운 일 (도구)
-  const teamW = 7.05, aiX = M + teamW + 0.2, aiW = W - M - aiX;
+  const teamW = 5.75, aiX = M + teamW + 0.2, aiW = W - M - aiX;
   s.addShape(pres.shapes.RECTANGLE, { x: M, y: 1.75, w: teamW, h: 3.15, fill: { color: "EEF2FA" }, line: { color: "EEF2FA" } });
   text(s, "팀이 한 일", { x: M + 0.25, y: 1.88, w: teamW - 0.5, h: 0.4, fontSize: 18, bold: true, color: NAVY });
-  bullets(s, ["명세 분석, 요구사항과 평가 항목 정리", "알고리즘 방향 결정, 실험 결과를 비교해 채택할 설정 선택",
-              "팀원 코드 리뷰 2회, AI가 만든 코드와 결과 검토", "화면 디자인 결정 (시안 3개 중 팀 투표)",
-              "설치 · 실행 직접 시험, 시연 구성과 녹화", "발표 구성과 발표"].map(t => ({ text: t, options: { paraSpaceAfter: 5 } })),
-          { x: M + 0.25, y: 2.36, w: teamW - 0.5, h: 2.45, fontSize: 17 });
+  bullets(s, ["명세 분석, 요구사항과 평가 항목 정리", "알고리즘 방향 결정, 실험 결과로 설정 채택",
+              "팀원 코드 리뷰 2회, AI 코드와 결과 검토", "화면 디자인 결정 (시안 3개 중 투표)",
+              "설치 · 실행 직접 시험, 시연 구성과 녹화", "발표 구성과 발표"].map(t => ({ text: t, options: { paraSpaceAfter: 4 } })),
+          { x: M + 0.25, y: 2.36, w: teamW - 0.4, h: 2.45, fontSize: 15 });
+  // 오른쪽: 단계별로 AI를 어디에 썼는지 (도구 · 기간 · 확인 방법 포함)
   s.addShape(pres.shapes.RECTANGLE, { x: aiX, y: 1.75, w: aiW, h: 3.15, fill: { color: PANEL }, line: { color: PANEL } });
-  text(s, "AI가 도운 일", { x: aiX + 0.25, y: 1.88, w: aiW - 0.5, h: 0.4, fontSize: 18, bold: true, color: NAVY });
-  text(s, "도구: Claude Code", { x: aiX + 0.25, y: 1.88, w: aiW - 0.5, h: 0.4, fontSize: 14, color: MUTED, align: "right", valign: "middle" });
-  bullets(s, ["코드 초안 · 리팩토링", "실험 자동화 · 결과 정리", "명세 대조 점검 보고서", "문서 · 디자인 시안 초안"].map(t => ({ text: t, options: { paraSpaceAfter: 5 } })),
-          { x: aiX + 0.25, y: 2.36, w: aiW - 0.5, h: 1.75, fontSize: 17 });
-  text(s, "AI 결과는 단위 테스트 · 전후 비교 · 실측으로\n확인한 뒤 반영", { x: aiX + 0.25, y: 4.2, w: aiW - 0.5, h: 0.6, fontSize: 14, color: MUTED });
+  text(s, "AI가 도운 일 (단계별)", { x: aiX + 0.25, y: 1.88, w: aiW - 0.5, h: 0.4, fontSize: 18, bold: true, color: NAVY });
+  text(s, "Claude Code · 11월 18일부터 사용", { x: aiX + 0.25, y: 1.88, w: aiW - 0.5, h: 0.4, fontSize: 13, color: MUTED, align: "right", valign: "middle" });
+  const aiRows = [
+    ["알고리즘", "실험 코드 작성, 설정 225개 비교 자동화"],
+    ["평가 프로그램", "클래스 · GUI 코드 초안, 리팩토링"],
+    ["점검", "명세 ↔ 코드 대조 보고서 (docs/AUDIT.md)"],
+    ["문서 · 발표", "설계 문서, 디자인 시안 3개, 발표 자료 초안"],
+  ];
+  aiRows.forEach((r, i) => {
+    const y = 2.38 + i * 0.47;
+    text(s, r[0], { x: aiX + 0.25, y, w: 1.45, h: 0.4, fontSize: 15, bold: true, valign: "middle" });
+    text(s, r[1], { x: aiX + 1.75, y, w: aiW - 1.95, h: 0.4, fontSize: 15, valign: "middle" });
+  });
+  text(s, "확인 방법: 단위 테스트 1,333건, 리팩토링 전후 같은 입력 18가지로\n결과 파일 바이트 비교, 성능은 직접 다시 측정한 뒤 반영",
+       { x: aiX + 0.25, y: 4.28, w: aiW - 0.5, h: 0.55, fontSize: 13, color: MUTED });
   label(s, "AI가 틀렸고 사람이 바로잡은 사례", M, 5.1, 8);
   const cases = [
     ["반올림 동점", "소수 셋째 자리 반올림으로 타인 점수가 몰려 EER이 약 1 %p 좋게 보임 → 점수 재조정 후 다시 측정"],
@@ -714,21 +726,26 @@ pres.addSection({ title: "개발 과정" });
 // 24. 역할과 기여도
 {
   const s = content("역할 분담과 기여도", "개발 과정");
-  const people = ["최재원", "양서준", "김대현"];
-  people.forEach((p, i) => {
+  const people = [  // [이름, 기여도 %, 맡은 일] — 팀 합의, 합계 100
+    ["최재원", 50, ["알고리즘 DLL 개발 · 성능 실험", "평가 프로그램 설계 · 구현", "설치 파일 · 발표 자료 제작"]],
+    ["양서준", 35, ["알고리즘 DLL 개발", "GUI 화면 설계 참여", "최종 발표"]],
+    ["김대현", 15, ["중간 발표"]],
+  ];
+  people.forEach(([p, pct, roles], i) => {
     const x = M + i * 4.1;
     s.addShape(pres.shapes.RECTANGLE, { x, y: 1.85, w: 3.93, h: 4.2, fill: { color: WHITE }, line: { color: RULE, width: 1 } });
     text(s, p, { x: x + 0.25, y: 2.05, w: 3.4, h: 0.5, fontSize: 24, bold: true });
-    text(s, "[팀원 입력 필요] %", { x: x + 0.25, y: 2.65, w: 3.4, h: 0.7, fontSize: 28, bold: true, color: ACCENT });
-    text(s, "맡은 일\n[팀원 입력 필요]", { x: x + 0.25, y: 3.55, w: 3.4, h: 2.3, fontSize: 18, color: MUTED });
+    text(s, pct + " %", { x: x + 0.25, y: 2.65, w: 3.4, h: 0.7, fontSize: 28, bold: true, color: ACCENT });
+    text(s, "맡은 일", { x: x + 0.25, y: 3.55, w: 3.4, h: 0.4, fontSize: 16, bold: true, color: MUTED });
+    bullets(s, roles.map(t => ({ text: t, options: { paraSpaceAfter: 6 } })), { x: x + 0.25, y: 4.0, w: 3.5, h: 1.9, fontSize: 17 });
   });
   text(s, "합계 100 %", { x: M, y: 6.25, w: CW, h: 0.45, fontSize: 18, bold: true, align: "right" });
-  s.addNotes("[0:25] 팀원 역할과 기여도 (명세 14쪽: 합계 100 %로 표시). [팀원 입력 필요: 세 사람의 역할과 % — 합계가 100이 되게]\n" +
+  s.addNotes("[0:25] 팀원 역할과 기여도 (명세 14쪽: 합계 100 %로 표시). 기여도 최재원 50 %, 양서준 35 %, 김대현 15 % (팀 합의).\n" +
     "팀 편성은 명세 15쪽 '팀1: 최재원, 양서준, 김대현'.");
 }
 // 23. 참조 문헌
 {
-  const s = content("참고 문헌", "개발 과정");
+  const s = content("참조 문헌 및 코드", "개발 과정");
   const refs = [
     ["Gabor 강화", "L. Hong, Y. Wan, A. K. Jain, \"Fingerprint Image Enhancement: Algorithm and Performance Evaluation,\" IEEE TPAMI, 1998"],
     ["세선화", "T. Y. Zhang, C. Y. Suen, \"A Fast Parallel Algorithm for Thinning Digital Patterns,\" Communications of the ACM, 1984"],
@@ -738,14 +755,16 @@ pres.addSection({ title: "개발 과정" });
     ["EER 추정 · DB", "D. Maio et al., \"FVC2000: Fingerprint Verification Competition,\" IEEE TPAMI, 2002"],
     ["DB", "D. Maio et al., \"FVC2002: Second Fingerprint Verification Competition,\" ICPR, 2002"],
     ["DB", "D. Maio et al., \"FVC2004: Third Fingerprint Verification Competition,\" ICBA, LNCS 3072, 2004"],
-    ["DLL 규격 · 판정", "한국인터넷진흥원, 생체인식시스템 시험 · 인증 안내서 (2025.11), 판정 기준 15~16쪽"],
-    ["코드 · 자원", "Qt 6.8.3 (LGPL v3) · Pretendard 1.3.9 (OFL 1.1) · Inno Setup 6. 외부 코드 없음, AI 도움을 받아 팀이 작성 (슬라이드 23)"],
+    ["DLL 규격 · 판정", "한국인터넷진흥원, 생체인식시스템 시험 · 인증 안내서 (2025.11), DLL 규격 26~29쪽 (명세 6쪽 지정) · 판정 기준 15~16쪽"],
+    ["외부 라이브러리", "Qt 6.8.3, LGPL v3 (qt.io) — GUI에만 사용. Qt 외의 외부 코드는 없고, 나머지는 AI 도움을 받아 팀이 작성 (슬라이드 23)"],
+    ["글꼴 · 설치 도구", "Pretendard 1.3.9, OFL 1.1 (github.com/orioncactus/pretendard) · Inno Setup 6 (jrsoftware.org)"],
+    ["우리 소스 코드", "github.com/chlwodnjs33/sme3007-fingerprint-eval (알고리즘 DLL · 평가 프로그램 · 설치 파일)"],
   ];
   const rows = [[H("주제"), H("문헌 · 자원")]];
   refs.forEach(r => rows.push([C(r[0], { bold: true }), C(r[1])]));
-  table(s, rows, { x: M, y: 1.75, w: CW, colW: [2.3, CW - 2.3], rowH: 0.4, fontSize: 13 });
+  table(s, rows, { x: M, y: 1.7, w: CW, colW: [2.3, CW - 2.3], rowH: 0.37, fontSize: 13 });
   s.addNotes("[0:20] 참조 문헌 (PROJECT.md 8장). 서지 정보는 제출 전에 원문과 한 번 더 대조한다.\n" +
-    "외부 코드는 가져다 쓰지 않았고, 논문의 방법을 AI 도움을 받아 직접 구현했다 (슬라이드 23). 확인할 것: Handbook 판 · 연도, KISA 안내서 쪽 번호.\n" +
+    "Qt 외의 외부 코드는 가져다 쓰지 않았고, 논문의 방법을 AI 도움을 받아 직접 구현했다 (슬라이드 23). KISA 안내서 쪽 번호는 명세 6쪽(규격 p26–p29)과 docs/AUDIT.md(판정 15~16쪽) 기준.\n" +
     " 라이선스 고지는 설치본 THIRD_PARTY_NOTICES.txt.");
 }
 // 25. 마무리
@@ -791,7 +810,7 @@ pres.addSection({ title: "백업" });
   image(s, SHOT + "22_results_errors.png", 6.73, 1.75, 6.0, 3.75);
   caption(s, "4 결과: 결과 무효 (FTE · FTA 5 % 이상), 호출 오류 14건", { x: 6.73, y: 5.55, w: 6.0, h: 0.3, fontSize: 14 });
   s.addNotes("시연 실패 대비 (백업). dummy_crash.dll: 일부 영상에서 널 포인터에 쓰거나(등록 · 인식) abort하는(비교) 시험용 DLL. 평가는 끝까지 진행되고 결과는 '결과 무효'로 판정.\n" +
-    "이 캡처는 64비트 dummy_crash.dll로 찍어서, 시연 영상(설치 폴더의 32비트판)과 비트 수 · EER 값이 조금 다르다. 영상 대신 쓸 때는 비트 수를 말하지 않는다.\n" +
+    "이 캡처는 64비트 dummy_crash.dll로 찍어서, 시연 영상(설치 폴더의 32비트판)과 비트 수만 다르다(EER 44.365 %, 충돌 14건은 같다). 영상 대신 쓸 때는 비트 수를 말하지 않는다.\n" +
     "근거: docs/design/after/21_run_errors.png, 22_results_errors.png, 23_results_failure_list.png.");
 }
 // B3 리포트
@@ -806,7 +825,7 @@ pres.addSection({ title: "백업" });
     caption(s, p[1], { x: px, y: 1.75 + ph + 0.08, w: p[2], h: 0.3, fontSize: 14, align: "center" });
     px += p[2] + gap;
   });
-  s.addNotes("시연 실패 대비 (백업). report.html 1·2쪽(Edge 인쇄)과 같은 평가의 Word 리포트(report.docx를 Word로 연 화면).\n" +
+  s.addNotes("시연 실패 대비 (백업). report.html 1·2쪽(Edge 인쇄, 12-05 실행)과 Word 리포트(report.docx를 Word로 연 화면, 12-07 실행). 같은 조건(FVC2002 모든 순서쌍)으로 두 번 돌린 것이라 EER 1.582 %로 같다.\n" +
     "Word 리포트 원본: docs/presentation/evidence/report_FVC2002_all/run_20261207_180308/report/report.docx (FpEvalCli --preset all, EER 1.582 %).");
 }
 // B4 EER 계산
