@@ -52,7 +52,9 @@ struct Progress {
     enum class Phase { Preparing, Extracting, Comparing, Finishing, Done } phase = Phase::Preparing;
     size_t done = 0, total = 0;  // 현재 단계 안에서
     size_t overallDone = 0, overallTotal = 0;
-    size_t ok = 0, failed = 0, timeouts = 0, crashes = 0, mismatches = 0;
+    // failed: 성공하지 못한 호출 전체 (시간 초과 · 충돌 · 출력 불일치 · 미수행 포함)
+    // failReturns: 그중 알고리즘이 스스로 실패를 돌려준 호출(CallStatus::Fail)만
+    size_t ok = 0, failed = 0, failReturns = 0, timeouts = 0, crashes = 0, mismatches = 0;
     double elapsedSec = 0, etaSec = -1, perSecond = 0;
     int workersAlive = 0;
 };

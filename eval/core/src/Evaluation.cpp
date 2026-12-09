@@ -28,12 +28,13 @@ std::string safeFileName(const std::string& id) {
 
 // 단계별 호출 결과 집계. 여러 스레드가 동시에 더하므로 atomic을 쓴다.
 struct CallCounters {
-    std::atomic<size_t> done{0}, ok{0}, failed{0}, timeouts{0}, crashes{0}, mismatches{0};
+    std::atomic<size_t> done{0}, ok{0}, failed{0}, failReturns{0}, timeouts{0}, crashes{0}, mismatches{0};
 
     void count(CallStatus s) {
         ++done;
         switch (s) {
             case CallStatus::Ok: ++ok; break;
+            case CallStatus::Fail: ++failReturns, ++failed; break;
             case CallStatus::Timeout: ++timeouts, ++failed; break;
             case CallStatus::Crash: ++crashes, ++failed; break;
             case CallStatus::Mismatch: ++mismatches, ++failed; break;
@@ -449,7 +450,7 @@ Progress EvaluationSession::progressNow(Progress::Phase phase, size_t total) con
     p.total = total;
     p.overallDone = m_overallDone;
     p.overallTotal = m_overallTotal;
-    p.ok = m_counters.ok, p.failed = m_counters.failed, p.timeouts = m_counters.timeouts;
+    p.ok = m_counters.ok, p.failed = m_counters.failed, p.failReturns = m_counters.failReturns, p.timeouts = m_counters.timeouts;
     p.crashes = m_counters.crashes, p.mismatches = m_counters.mismatches;
     p.elapsedSec = (monotonicMs() - m_startMs) / 1000.0;
     p.perSecond = p.elapsedSec > 0 ? p.overallDone / p.elapsedSec : 0;

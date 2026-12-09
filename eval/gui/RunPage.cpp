@@ -358,7 +358,7 @@ void RunPage::onProgress(const fpe::Progress& p) {
     // 0건은 흐리게, 생기면 색 + 아이콘 (실패 반환 · 시간 초과는 주의, 충돌 · 출력 불일치는 오류)
     auto count = [](MetricTile* tile, size_t n, Tone whenNonZero) { tile->setValue(TextFormat::count(n), {}, n ? whenNonZero : Tone::Dim); };
     count(m_okTile, p.ok, Tone::Ok);
-    count(m_failTile, p.failed, Tone::Warning);
+    count(m_failTile, p.failReturns, Tone::Warning);  // 시간 초과 · 충돌 · 불일치 · 미수행은 각자 칸이나 아래 줄에 따로
     count(m_timeoutTile, p.timeouts, Tone::Warning);
     count(m_crashTile, p.crashes, Tone::Error);
     count(m_mismatchTile, p.mismatches, Tone::Error);
