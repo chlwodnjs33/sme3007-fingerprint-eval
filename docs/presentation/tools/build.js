@@ -1,9 +1,9 @@
-// FpEval 최종 발표 자료 생성 (pptxgenjs). 실행: node build.js  →  C:/Project/docs/presentation/FpEval_final.pptx
+// FpEval 최종 발표 자료 생성 (pptxgenjs). 실행: node build.js  →  C:/Project/docs/presentation/객체지향프로그래밍응용_1팀_최종프로젝트.pptx
 // 모든 수치는 저장소 출력에서 가져왔고 출처는 각 슬라이드 노트에 적는다.
 const pptxgen = require("pptxgenjs");
 const { applyTheme } = require("C:/Users/dydwn/.claude/plugins/cache/anthropic-agent-skills/document-skills/6e83444fface/skills/pptx/scripts/apply_theme.js");
 
-const OUT = "C:/Project/docs/presentation/FpEval_final.pptx";
+const OUT = "C:/Project/docs/presentation/객체지향프로그래밍응용_1팀_최종프로젝트.pptx";
 const A = "C:/Project/docs/presentation/assets/";
 const MEDIA = "C:/Project/docs/presentation/media/";
 const SHOT = "C:/Project/docs/design/after/";
