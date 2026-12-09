@@ -308,6 +308,13 @@ void testPlanRules() {
     const Plan a = PlanGenerator(db, r).generate(), b = PlanGenerator(db, r).generate();
     CHECK(sameOrder(a, b));
     CHECK(a.impostorCount() == 12 * 2);
+    {  // 같은 생성기 객체를 다시 써도 같은 계획 (중복 기록 · 난수 상태가 남지 않는다)
+        PlanGenerator gen(db, r);
+        const Plan first = gen.generate(), second = gen.generate();
+        CHECK(!first.comparisons.empty());
+        CHECK(sameOrder(first, second) && sameOrder(first, a));
+        CHECK(second.enrollSamples == first.enrollSamples);
+    }
     PlanFile::save(a, db, dir / "plan.csv");
     const Plan c = PlanFile::load(db, dir / "plan.csv");
     CHECK(sameOrder(a, c));

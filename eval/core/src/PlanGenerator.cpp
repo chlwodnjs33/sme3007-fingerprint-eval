@@ -13,6 +13,9 @@ PlanGenerator::PlanGenerator(const Database& db, const PlanRules& rules)
       m_impostorRule(ImpostorRule::create(rules)) {}
 
 Plan PlanGenerator::generate() {
+    // 같은 객체로 다시 불러도 처음과 같은 계획이 나오도록, 이전 호출이 남긴 상태를 처음으로 되돌린다
+    m_rng = Rng(m_rules.seed);
+    m_added.clear();
     m_plan = Plan{};
     m_plan.seed = m_rules.seed;
     m_plan.rulesText = m_rules.describe();
