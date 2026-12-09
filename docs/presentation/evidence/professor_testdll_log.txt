@@ -1,0 +1,26 @@
+DLL=FpAlgo.dll process=64-bit
+image1=104_1.tif image2=104_4.tif iType=1 dimensions=448x478
+BEGIN LoadLibraryA .\FpAlgo.dll
+END   LoadLibraryA OK
+GetProcAddress KISA_Enroll: OK
+GetProcAddress KISA_Attempt: OK
+GetProcAddress KISA_Compare: OK
+READ  104_1.tif
+READ  104_4.tif
+BEGIN KISA_Enroll image=104_1.tif iType=1
+END   KISA_Enroll rc=1 size=56902 error_code=0 message=OK
+SAVE  104_1.ebin bytes=56902
+BEGIN KISA_Enroll image=104_4.tif iType=1
+END   KISA_Enroll rc=1 size=57094 error_code=0 message=OK
+SAVE  104_4.ebin bytes=57094
+BEGIN KISA_Attempt image=104_1.tif iType=1
+END   KISA_Attempt rc=1 size=56902 error_code=0 message=OK
+SAVE  104_1.abin bytes=56902
+BEGIN KISA_Attempt image=104_4.tif iType=1
+END   KISA_Attempt rc=1 size=57094 error_code=0 message=OK
+SAVE  104_4.abin bytes=57094
+BEGIN KISA_Compare enroll=104_1.tif attempt=104_4.tif
+END   KISA_Compare rc=1 score=0.67100000000000004 error_code=0 message=OK
+BEGIN FreeLibrary
+END   FreeLibrary OK
+RESULT PASS

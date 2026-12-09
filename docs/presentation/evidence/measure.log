@@ -1,0 +1,39 @@
+== all_FVC2000_DB3_B
+exit 0 10s
+EER 4.717% [4.643%, 4.792%]  EER* 4.717%
+== all_FVC2002_DB3_B
+exit 0 5s
+EER 1.582% [1.429%, 1.736%]  EER* 1.582%
+== all_FVC2004_DB1_B
+exit 0 14s
+EER 6.426% [6.424%, 6.429%]  EER* 6.426%
+== workers_1
+exit 0 wall 28.0s
+EER 1.582% [1.429%, 1.736%]  EER* 1.582%
+== workers_4
+exit 0 wall 7.7s
+EER 1.582% [1.429%, 1.736%]  EER* 1.582%
+== workers_16
+exit 0 wall 4.5s
+EER 1.582% [1.429%, 1.736%]  EER* 1.582%
+== dummy_ok
+exit 0
+== dummy_crash
+exit 0
+== dummy_guard
+exit 0
+== dummy_exit
+exit 0
+== dummy_hang
+exit 0
+== dummy_overflow
+exit 0
+== dummy_overread
+exit 0
+== dummy_badscore
+exit 0
+== dummy_precision
+exit 0
+== dummy_fail
+exit 0
+DONE

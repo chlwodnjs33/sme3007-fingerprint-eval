@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480" font-family="Arial, Helvetica, 'Malgun Gothic', sans-serif">
+<rect x="0" y="0" width="640" height="480" fill="#ffffff"/>
+<line x1="112.27" y1="44" x2="112.27" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="131.15" y1="44" x2="131.15" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="144.54" y1="44" x2="144.54" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="154.93" y1="44" x2="154.93" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="163.42" y1="44" x2="163.42" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="170.59" y1="44" x2="170.59" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="176.81" y1="44" x2="176.81" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="182.29" y1="44" x2="182.29" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="219.47" y1="44" x2="219.47" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="238.35" y1="44" x2="238.35" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="251.74" y1="44" x2="251.74" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="262.13" y1="44" x2="262.13" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="270.62" y1="44" x2="270.62" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="277.79" y1="44" x2="277.79" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="284.01" y1="44" x2="284.01" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="289.49" y1="44" x2="289.49" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="326.67" y1="44" x2="326.67" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="345.55" y1="44" x2="345.55" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="358.94" y1="44" x2="358.94" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="369.33" y1="44" x2="369.33" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="377.82" y1="44" x2="377.82" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="384.99" y1="44" x2="384.99" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="391.21" y1="44" x2="391.21" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="396.69" y1="44" x2="396.69" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="433.87" y1="44" x2="433.87" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="452.75" y1="44" x2="452.75" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="466.14" y1="44" x2="466.14" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="476.53" y1="44" x2="476.53" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="485.02" y1="44" x2="485.02" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="492.19" y1="44" x2="492.19" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="498.41" y1="44" x2="498.41" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="503.89" y1="44" x2="503.89" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="541.07" y1="44" x2="541.07" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="559.95" y1="44" x2="559.95" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="573.34" y1="44" x2="573.34" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="583.73" y1="44" x2="583.73" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="592.22" y1="44" x2="592.22" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="599.39" y1="44" x2="599.39" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="605.61" y1="44" x2="605.61" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="611.09" y1="44" x2="611.09" y2="418" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="44" x2="80" y2="418" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="80" y="437" font-size="12" fill="#464c58" text-anchor="middle">1e-5</text>
+<line x1="187.2" y1="44" x2="187.2" y2="418" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="187.2" y="437" font-size="12" fill="#464c58" text-anchor="middle">1e-4</text>
+<line x1="294.4" y1="44" x2="294.4" y2="418" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="294.4" y="437" font-size="12" fill="#464c58" text-anchor="middle">1e-3</text>
+<line x1="401.6" y1="44" x2="401.6" y2="418" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="401.6" y="437" font-size="12" fill="#464c58" text-anchor="middle">0.01</text>
+<line x1="508.8" y1="44" x2="508.8" y2="418" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="508.8" y="437" font-size="12" fill="#464c58" text-anchor="middle">0.1</text>
+<line x1="616" y1="44" x2="616" y2="418" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="616" y="437" font-size="12" fill="#464c58" text-anchor="middle">1</text>
+<line x1="80" y1="380.47" x2="616" y2="380.47" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="358.52" x2="616" y2="358.52" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="342.94" x2="616" y2="342.94" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="330.86" x2="616" y2="330.86" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="320.99" x2="616" y2="320.99" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="312.64" x2="616" y2="312.64" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="305.41" x2="616" y2="305.41" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="299.04" x2="616" y2="299.04" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="255.8" x2="616" y2="255.8" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="233.85" x2="616" y2="233.85" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="218.28" x2="616" y2="218.28" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="206.2" x2="616" y2="206.2" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="196.32" x2="616" y2="196.32" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="187.98" x2="616" y2="187.98" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="180.75" x2="616" y2="180.75" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="174.37" x2="616" y2="174.37" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="131.14" x2="616" y2="131.14" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="109.19" x2="616" y2="109.19" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="93.61" x2="616" y2="93.61" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="81.53" x2="616" y2="81.53" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="71.66" x2="616" y2="71.66" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="63.31" x2="616" y2="63.31" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="56.08" x2="616" y2="56.08" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="49.7" x2="616" y2="49.7" stroke="#e6e9ee" stroke-width="0.5"/>
+<line x1="80" y1="418" x2="616" y2="418" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="73" y="422" font-size="12" fill="#464c58" text-anchor="end">1e-3</text>
+<line x1="80" y1="293.33" x2="616" y2="293.33" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="73" y="297.33" font-size="12" fill="#464c58" text-anchor="end">0.01</text>
+<line x1="80" y1="168.67" x2="616" y2="168.67" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="73" y="172.67" font-size="12" fill="#464c58" text-anchor="end">0.1</text>
+<line x1="80" y1="44" x2="616" y2="44" stroke="#c8cdd6" stroke-width="0.8"/>
+<text x="73" y="48" font-size="12" fill="#464c58" text-anchor="end">1</text>
+<line x1="294.4" y1="418" x2="616" y2="44" stroke="#969ca6" stroke-width="0.8" stroke-dasharray="4 3"/>
+<line x1="401.6" y1="44" x2="401.6" y2="418" stroke="#464c58" stroke-width="1"/>
+<text x="396.6" y="52" font-size="11" fill="#464c58" text-anchor="end" transform="rotate(-90 396.6 52)">FMR100</text>
+<line x1="294.4" y1="44" x2="294.4" y2="418" stroke="#464c58" stroke-width="1"/>
+<text x="289.4" y="52" font-size="11" fill="#464c58" text-anchor="end" transform="rotate(-90 289.4 52)">FMR1000</text>
+<line x1="187.2" y1="44" x2="187.2" y2="418" stroke="#464c58" stroke-width="1"/>
+<text x="182.2" y="52" font-size="11" fill="#464c58" text-anchor="end" transform="rotate(-90 182.2 52)">FMR10000</text>
+<polyline fill="none" stroke="#1f4fa8" stroke-width="2" stroke-linejoin="round" points="245.15,145.44 245.15,148.02 245.15,149.36 245.15,152.13 245.15,153.58 245.15,155.06 245.15,156.59 245.15,158.15 245.15,159.77 245.15,163.16 245.15,164.93 245.15,166.77 245.15,168.67 245.15,170.64 277.42,172.68 277.42,174.8 277.42,177.01 277.42,181.72 277.42,184.24 277.42,186.88 277.42,189.66 296.3,189.66 309.69,189.66 309.69,192.59 309.69,195.68 328.57,195.68 328.57,198.97 328.57,206.2 335.75,206.2 335.75,210.21 341.96,214.54 341.96,230.12 341.96,236.49 341.96,243.72 352.35,243.72 360.84,243.72 364.57,243.72 368.02,243.72 374.23,243.72 379.72,243.72 384.62,243.72 386.9,243.72 395.01,243.72 398.6,243.72 400.29,243.72 401.92,252.07 406.51,252.07 413.26,252.07 415.72,261.94 416.89,261.94 423.4,261.94 427.28,274.02 430,274.02 432.56,274.02 438.04,274.02 439.5,274.02 446.16,274.02 450.31,274.02 456.17,274.02 460.93,274.02 465.24,274.02 467.65,274.02 469.94,274.02 473.52,274.02 476.85,274.02 481.43,274.02 484.53,274.02 487.94,289.6 492.29,289.6 494.1,289.6 497.92,289.6 500.31,289.6 503.5,289.6 506.65,289.6 510.23,289.6 511.93,289.6 514.71,289.6 517.07,289.6 519.96,289.6 523.27,289.6 525.47,289.6 527.35,289.6 529.68,289.6 532.09,289.6 533.92,289.6 536.22,289.6 538.58,289.6 541.23,289.6 543.59,289.6 545.83,289.6 547.76,289.6 549.75,289.6 551.13,289.6 552.61,289.6 554.16,289.6 556.42,289.6 558.52,311.55 560.11,349.08 562.11,349.08 563.62,349.08 565.62,349.08 567.08,349.08 568.71,349.08 569.86,349.08 571.36,349.08 572.61,349.08 573.78,349.08 575.12,349.08 576.39,349.08 577.73,349.08 "/>
+<rect x="397.6" y="239.72" width="8" height="8" fill="#1f4fa8"/>
+<rect x="397.6" y="239.72" width="8" height="8" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+<rect x="406.6" y="227.37" width="77.92" height="12.65" fill="#ffffff"/>
+<text x="408.6" y="236.72" font-size="11" fill="#1d2330" text-anchor="start">FMR100 2.50%</text>
+<rect x="290.4" y="185.66" width="8" height="8" fill="#1f4fa8"/>
+<rect x="290.4" y="185.66" width="8" height="8" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+<rect x="299.4" y="173.31" width="84.08" height="12.65" fill="#ffffff"/>
+<text x="301.4" y="182.66" font-size="11" fill="#1d2330" text-anchor="start">FMR1000 6.79%</text>
+<circle cx="80" cy="145.44" r="4" fill="#ffffff" stroke="#1f4fa8"/>
+<rect x="85" y="151.09" width="158" height="12.65" fill="#ffffff"/>
+<text x="87" y="160.44" font-size="11" fill="#1d2330" text-anchor="start">FMR10000 = ZeroFMR 15.36%</text>
+<rect x="418.96" y="264.49" width="8" height="8" fill="#1d2330"/>
+<rect x="418.96" y="264.49" width="8" height="8" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+<rect x="428.96" y="250.14" width="59.44" height="12.65" fill="#ffffff"/>
+<text x="430.96" y="259.49" font-size="11" fill="#1d2330" text-anchor="start" font-weight="bold">EER 1.58%</text>
+<rect x="392.4" y="400.65" width="219.6" height="12.65" fill="#ffffff"/>
+<text x="610" y="410" font-size="11" fill="#5d6675" text-anchor="end">FMR step 1/N_I = 0.02% (N_I = 5760)</text>
+<text x="320" y="26" font-size="15" fill="#1d2330" text-anchor="middle" font-weight="bold">DET Curve - FVC2002_DB3_B</text>
+<rect x="80" y="44" width="536" height="374" fill="none" stroke="#464c58" stroke-width="1"/>
+<text x="348" y="464" font-size="13" fill="#1d2330" text-anchor="middle">FMR (False Match Rate)</text>
+<text x="20" y="231" font-size="13" fill="#1d2330" text-anchor="middle" transform="rotate(-90 20 231)">FNMR (False Non-Match Rate)</text>
+</svg>

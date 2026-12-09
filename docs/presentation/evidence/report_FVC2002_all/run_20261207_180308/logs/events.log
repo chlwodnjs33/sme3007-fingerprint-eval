@@ -1,0 +1,8 @@
+﻿# fpeval event log
+2026-12-07 18:03:08 [INFO] algorithm build-x64/Release/FpAlgo.dll (64-bit, sha256 65a37feca42cd907acf6bf2598c995d0ae93a7489994dbd6f4da36b87fe41467)
+2026-12-07 18:03:08 [INFO] database data/FVC2002_DB3_B: 80 images, 10 subjects x 8 impressions
+2026-12-07 18:03:08 [INFO] plan enroll=all; genuine=all-ordered; impostor=all; order=shuffled; seed=20261118 -> 560 genuine, 5760 impostor comparisons
+2026-12-07 18:03:08 [INFO] worker 0 ready: 64-bit host, exports: undecorated (cdecl)
+2026-12-07 18:03:08 [INFO] extraction: 80 enroll + 80 attempt templates, 16 workers
+2026-12-07 18:03:10 [INFO] comparison: 6320 comparisons
+2026-12-07 18:03:13 [INFO] evaluation finished after 4.4 s (0 worker restarts)
